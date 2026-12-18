@@ -18,14 +18,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.sudu.reader.data.importer.BookImporter
-import com.sudu.reader.data.prefs.ReaderSettings
-import com.sudu.reader.ui.bookshelf.BookshelfScreen
-import com.sudu.reader.ui.bookshelf.BookshelfViewModel
-import com.sudu.reader.ui.reader.ReaderScreen
-import com.sudu.reader.ui.reader.ReaderViewModel
-import com.sudu.reader.ui.settings.GlobalSettingsScreen
-import com.sudu.reader.ui.theme.SuDuTheme
+import com.sudu.reader.core.data.importer.BookImporter
+import com.sudu.reader.core.data.prefs.ReaderSettings
+import com.sudu.reader.core.ui.bookshelf.BookshelfScreen
+import com.sudu.reader.core.ui.bookshelf.BookshelfViewModel
+import com.sudu.reader.core.ui.reader.ReaderScreen
+import com.sudu.reader.core.ui.reader.ReaderViewModel
+import com.sudu.reader.core.ui.settings.GlobalSettingsScreen
+import com.sudu.reader.core.ui.settings.PluginManagerScreen
+import com.sudu.reader.core.ui.theme.SuDuTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -102,12 +103,9 @@ class MainActivity : ComponentActivity() {
                         )
                         BookshelfScreen(
                             viewModel = bookshelfVm,
-                            onOpenBook = { bookId ->
-                                navController.navigate("reader/$bookId")
-                            },
-                            onOpenSettings = {
-                                navController.navigate("settings")
-                            }
+                            pluginHost = container.pluginHost,
+                            onOpenBook = { bookId -> navController.navigate("reader/$bookId") },
+                            onOpenSettings = { navController.navigate("settings") }
                         )
                     }
 
@@ -121,11 +119,13 @@ class MainActivity : ComponentActivity() {
                             factory = ReaderViewModel.factory(
                                 bookId = bookId,
                                 repository = container.bookRepository,
-                                preferences = container.preferences
+                                preferences = container.preferences,
+                                pluginHost = container.pluginHost
                             )
                         )
                         ReaderScreen(
                             viewModel = readerVm,
+                            pluginHost = container.pluginHost,
                             volumeKeyHandler = volumeKeyHandler,
                             onNavigateBack = { navController.popBackStack() }
                         )
@@ -134,6 +134,16 @@ class MainActivity : ComponentActivity() {
                     composable("settings") {
                         GlobalSettingsScreen(
                             preferences = container.preferences,
+                            pluginHost = container.pluginHost,
+                            onOpenPlugins = { navController.navigate("plugins") },
+                            onNavigateBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable("plugins") {
+                        PluginManagerScreen(
+                            pluginHost = container.pluginHost,
+                            pluginPreferences = container.pluginPreferences,
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }
@@ -150,9 +160,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (volumeKeyHandler.handleKeyEvent(event)) {
-            return true
-        }
+        if (volumeKeyHandler.handleKeyEvent(event)) return true
         return super.dispatchKeyEvent(event)
     }
 

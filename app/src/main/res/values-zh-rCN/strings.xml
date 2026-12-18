@@ -118,6 +118,22 @@
     <string name="settings_section_reading">默认阅读设置</string>
     <string name="settings_section_about">纯离线与隐私</string>
     <string name="settings_offline_title">100% 离线架构</string>
-    <string name="settings_offline_desc">素读未申请任何网络权限，你的书籍、阅读进度与书签完全保存在设备本地。</string>
+    <string name="settings_offline_desc">素读核心未申请任何网络权限，你的书籍、阅读进度与插件数据完全保存在设备本地。</string>
     <string name="settings_version">版本 %1$s</string>
+
+    <!-- Plugin Manager -->
+    <string name="plugins_title">插件管理</string>
+    <string name="plugins_entry_summary">已启用 %1$d / %2$d 个 · 按需开关阅读与漫画扩展</string>
+    <string name="plugins_subtitle">开启或关闭已集成的插件。关闭的插件启动时不会加载，保持核心极简轻快。</string>
+    <string name="plugins_restart_banner">插件开关已更改，重启应用后生效。</string>
+    <string name="plugins_restart_now">立即重启</string>
+    <string name="plugins_pending_restart_tag">重启生效</string>
+    <string name="plugins_configure">设置</string>
+    <string name="plugins_vibecoding_hint">想自己改造素读？在 plugins/ 下新建一个实现 SuDuPlugin 的目录并在 PluginCatalog.kt 注册一行即可，详见仓库内的 AGENTS.md。</string>
+    <string name="plugin_cat_reading_tool">阅读工具</string>
+    <string name="plugin_cat_comic_media">漫画看图</string>
+    <string name="plugin_cat_reading_mode">阅读模式</string>
+    <string name="plugin_cat_book_format">格式扩展</string>
+    <string name="plugin_cat_appearance">主题外观</string>
+    <string name="plugin_cat_bookshelf">书架工具</string>
 </resources>

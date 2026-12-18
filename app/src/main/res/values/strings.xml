@@ -118,6 +118,22 @@
     <string name="settings_section_reading">Reading Defaults</string>
     <string name="settings_section_about">Offline &amp; Privacy</string>
     <string name="settings_offline_title">100% Offline Architecture</string>
-    <string name="settings_offline_desc">SuDu declares zero network permissions. Your books, reading progress, and bookmarks never leave your device.</string>
+    <string name="settings_offline_desc">SuDu core declares zero network permissions. Your books, reading progress, and plugin data stay locally on your device.</string>
     <string name="settings_version">Version %1$s</string>
+
+    <!-- Plugin Manager -->
+    <string name="plugins_title">Plugins</string>
+    <string name="plugins_entry_summary">%1$d of %2$d enabled · Toggle extensions &amp; reading modes</string>
+    <string name="plugins_subtitle">Toggle compiled plugins on or off. Disabled plugins stay completely unloaded until enabled and restarted.</string>
+    <string name="plugins_restart_banner">Plugin changes will take effect after restarting SuDu.</string>
+    <string name="plugins_restart_now">Restart</string>
+    <string name="plugins_pending_restart_tag">Restart needed</string>
+    <string name="plugins_configure">Configure</string>
+    <string name="plugins_vibecoding_hint">Want to customize SuDu? Add a folder under plugins/ implementing SuDuPlugin and register it in PluginCatalog.kt — see AGENTS.md for copy-pasteable templates.</string>
+    <string name="plugin_cat_reading_tool">Reading</string>
+    <string name="plugin_cat_comic_media">Comic &amp; Media</string>
+    <string name="plugin_cat_reading_mode">Mode</string>
+    <string name="plugin_cat_book_format">Format</string>
+    <string name="plugin_cat_appearance">Theme</string>
+    <string name="plugin_cat_bookshelf">Shelf</string>
 </resources>
