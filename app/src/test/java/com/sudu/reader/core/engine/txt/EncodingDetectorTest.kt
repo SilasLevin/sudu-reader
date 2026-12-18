@@ -1,4 +1,4 @@
-package com.sudu.reader.engine.txt
+package com.sudu.reader.core.engine.txt
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,7 +22,6 @@ class EncodingDetectorTest {
     @Test
     fun detectsTruncatedUtf8AtSampleBoundary() {
         val full = "长亭外古道边芳草碧连天".toByteArray(Charsets.UTF_8)
-        // Truncate right in the middle of the last 3-byte Chinese character
         val truncated = full.copyOf(full.size - 1)
         assertEquals(Charsets.UTF_8, EncodingDetector.detect(truncated, isTruncated = true))
     }

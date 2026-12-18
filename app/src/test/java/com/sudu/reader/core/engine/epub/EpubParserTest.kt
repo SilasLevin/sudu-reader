@@ -1,7 +1,7 @@
-package com.sudu.reader.engine.epub
+package com.sudu.reader.core.engine.epub
 
-import com.sudu.reader.engine.model.ContentBlock
-import com.sudu.reader.engine.model.InlineSpanStyle
+import com.sudu.reader.pluginapi.ContentBlock
+import com.sudu.reader.pluginapi.InlineSpanStyle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

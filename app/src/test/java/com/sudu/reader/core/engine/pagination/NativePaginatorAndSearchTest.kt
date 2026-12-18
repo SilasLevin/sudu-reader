@@ -1,15 +1,14 @@
-package com.sudu.reader.engine.pagination
+package com.sudu.reader.core.engine.pagination
 
-import com.sudu.reader.data.prefs.ReaderFontFamily
-import com.sudu.reader.engine.BookSource
-import com.sudu.reader.engine.model.BookFormat
-import com.sudu.reader.engine.model.ChapterMeta
-import com.sudu.reader.engine.model.ContentBlock
-import com.sudu.reader.engine.model.InlineSpanStyle
-import com.sudu.reader.engine.model.PageElement
-import com.sudu.reader.engine.model.StyledSpan
-import com.sudu.reader.engine.model.TextBlockKind
-import com.sudu.reader.engine.search.BookSearcher
+import com.sudu.reader.pluginapi.BookSource
+import com.sudu.reader.pluginapi.ChapterMeta
+import com.sudu.reader.pluginapi.ContentBlock
+import com.sudu.reader.pluginapi.InlineSpanStyle
+import com.sudu.reader.pluginapi.PageElement
+import com.sudu.reader.pluginapi.ReaderFontChoice
+import com.sudu.reader.pluginapi.StyledSpan
+import com.sudu.reader.pluginapi.TextBlockKind
+import com.sudu.reader.plugins.search.BookSearcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,7 +17,6 @@ import org.junit.Test
 
 class NativePaginatorAndSearchTest {
 
-    /** Deterministic fixed-width JVM measurer for fast, repeatable pagination tests. */
     private class FixedCharTextMeasurer(
         private val charsPerLine: Int = 10,
         private val lineHeightPx: Float = 20f
@@ -52,20 +50,19 @@ class NativePaginatorAndSearchTest {
 
     private val baseConfig = PaginationConfig(
         contentWidthPx = 400f,
-        contentHeightPx = 100f, // 5 lines per page at 20px/line
+        contentHeightPx = 100f,
         fullViewportWidthPx = 440f,
         fullViewportHeightPx = 600f,
         fontSizePx = 18f,
         lineHeightMultiplier = 1.5f,
         paragraphSpacingPx = 10f,
         firstLineIndent = true,
-        fontFamily = ReaderFontFamily.SERIF
+        fontFamily = ReaderFontChoice.SERIF
     )
 
     @Test
     fun splitsLongParagraphAcrossPagesAndRemapsSpans() {
         val paginator = NativePaginator(FixedCharTextMeasurer(charsPerLine = 10, lineHeightPx = 20f))
-        // 80 chars -> ~9 lines -> splits across 2 pages (5 lines on page 0, 4 lines on page 1)
         val longText = "0123456789".repeat(8)
         val boldSpanOnSecondPage = StyledSpan(start = 52, end = 60, style = InlineSpanStyle.BOLD)
 
@@ -87,7 +84,6 @@ class NativePaginatorAndSearchTest {
         assertEquals(longText.length, secondSlice.endCharInBlock)
         assertEquals(longText, firstSlice.text + secondSlice.text)
 
-        // Verify bold span was remapped onto page 1 relative coordinates
         assertEquals(1, secondSlice.spans.size)
         val mapped = secondSlice.spans.first()
         assertEquals(
@@ -95,7 +91,6 @@ class NativePaginatorAndSearchTest {
             secondSlice.text.substring(mapped.start, mapped.end)
         )
 
-        // Position anchor lookup locates exact page
         assertEquals(0, NativePaginator.findPageForPosition(pages, blockIndex = 0, charOffset = 10))
         assertEquals(1, NativePaginator.findPageForPosition(pages, blockIndex = 0, charOffset = 55))
     }
@@ -114,7 +109,6 @@ class NativePaginatorAndSearchTest {
         val page = pages.first()
         assertTrue(page.isFullImagePage)
         val slice = page.singleImageSlice!!
-        // 800x1200 aspect fitted into full viewport 440x600 -> scale 0.5 -> 400x600 centered horizontally
         assertEquals(400f, slice.widthPx, 0.5f)
         assertEquals(600f, slice.heightPx, 0.5f)
         assertEquals(20f, slice.leftPx, 0.5f)
@@ -143,7 +137,7 @@ class NativePaginatorAndSearchTest {
     @Test
     fun bookSearcherFindsMatchesWithAccurateSnippetHighlight() = runTest {
         val fakeSource = object : BookSource {
-            override val format = BookFormat.TXT
+            override val formatId = "TXT"
             override val chapters = listOf(
                 ChapterMeta(0, "第一章", "0"),
                 ChapterMeta(1, "第二章", "1")

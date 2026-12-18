@@ -1,6 +1,6 @@
-package com.sudu.reader.engine.txt
+package com.sudu.reader.core.engine.txt
 
-import com.sudu.reader.engine.model.ContentBlock
+import com.sudu.reader.pluginapi.ContentBlock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
