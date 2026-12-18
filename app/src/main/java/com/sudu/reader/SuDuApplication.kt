@@ -51,4 +51,9 @@ class SuDuApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
     }
+
+    /** Rebuilds [AppContainer] and [PluginHost] from the latest saved [PluginPreferences]. */
+    fun reloadContainer() {
+        container = AppContainer(this)
+    }
 }

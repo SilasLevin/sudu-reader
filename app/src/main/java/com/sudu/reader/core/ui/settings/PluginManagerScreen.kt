@@ -1,8 +1,8 @@
 package com.sudu.reader.core.ui.settings
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.os.Process
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.sudu.reader.R
+import com.sudu.reader.SuDuApplication
 import com.sudu.reader.core.plugin.PluginHost
 import com.sudu.reader.core.plugin.PluginPreferences
 import com.sudu.reader.pluginapi.PluginCategory
@@ -333,9 +334,10 @@ private fun CategoryBadge(category: PluginCategory) {
 }
 
 private fun restartApplication(context: Context) {
+    (context.applicationContext as? SuDuApplication)?.reloadContainer()
     val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
     val component = launchIntent.component ?: return
     val restartIntent = Intent.makeRestartActivityTask(component)
     context.startActivity(restartIntent)
-    Process.killProcess(Process.myPid())
+    (context as? Activity)?.finishAffinity()
 }
