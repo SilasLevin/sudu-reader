@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">素读</string>
+    <string name="app_subtitle">纯离线静心阅读器</string>
+
+    <!-- Bookshelf -->
+    <string name="bookshelf_title">素读</string>
+    <string name="bookshelf_search_hint">搜索书名或作者…</string>
+    <string name="bookshelf_empty_title">书架空空如也</string>
+    <string name="bookshelf_empty_subtitle">导入本地 EPUB 或 TXT 书籍，也可从其他应用直接用素读打开。</string>
+    <string name="bookshelf_empty_search">未找到匹配的书籍</string>
+    <string name="bookshelf_import_files">导入本地书籍（EPUB / TXT）</string>
+    <string name="bookshelf_import_folder">批量导入文件夹</string>
+    <string name="bookshelf_import_button">导书</string>
+    <string name="bookshelf_importing">正在导入书籍…</string>
+    <string name="bookshelf_import_result">已成功导入 %1$d 本书</string>
+    <string name="bookshelf_import_result_with_skipped">已导入 %1$d 本，跳过 %2$d 本重复书籍</string>
+    <string name="bookshelf_import_none">未发现可导入的 EPUB 或 TXT 文件</string>
+    <string name="bookshelf_import_failed">导入文件失败</string>
+
+    <!-- Groups -->
+    <string name="group_all">全部</string>
+    <string name="group_ungrouped">未分组</string>
+    <string name="group_new">新建分组</string>
+    <string name="group_manage">管理分组</string>
+    <string name="group_name_hint">输入分组名称</string>
+    <string name="group_create">创建</string>
+    <string name="group_rename">重命名分组</string>
+    <string name="group_delete">删除分组</string>
+    <string name="group_delete_confirm">确定删除分组「%1$s」吗？组内书籍会移至「未分组」。</string>
+
+    <!-- Sort & View -->
+    <string name="sort_recent">最近阅读</string>
+    <string name="sort_added">添加时间</string>
+    <string name="sort_title">按书名</string>
+    <string name="view_grid">网格视图</string>
+    <string name="view_list">列表视图</string>
+
+    <!-- Book Actions -->
+    <string name="book_unread">未读</string>
+    <string name="book_finished">已读完</string>
+    <string name="book_unknown_author">佚名</string>
+    <string name="book_edit_info">编辑书籍信息</string>
+    <string name="book_move_group">移动到分组</string>
+    <string name="book_delete">从书架移除</string>
+    <string name="book_delete_confirm">确定移除「%1$s」并删除应用内的本地副本吗？相关书签也会一并清除。</string>
+    <string name="book_title_label">书名</string>
+    <string name="book_author_label">作者</string>
+
+    <!-- Common -->
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_save">保存</string>
+    <string name="action_delete">删除</string>
+    <string name="action_back">返回</string>
+    <string name="action_close">关闭</string>
+    <string name="action_search">搜索</string>
+    <string name="action_settings">设置</string>
+    <string name="action_more">更多</string>
+
+    <!-- Reader -->
+    <string name="reader_loading">正在排版…</string>
+    <string name="reader_error">无法打开这本书</string>
+    <string name="reader_toc">目录</string>
+    <string name="reader_bookmarks">书签</string>
+    <string name="reader_typography">排版</string>
+    <string name="reader_search">搜索</string>
+    <string name="reader_brightness">亮度</string>
+    <string name="reader_follow_system_brightness">跟随系统</string>
+    <string name="reader_bookmark_added">已添加书签</string>
+    <string name="reader_bookmark_removed">已移除书签</string>
+    <string name="reader_no_bookmarks">暂无书签，阅读时点击右上角书签图标即可收藏当前位置。</string>
+    <string name="reader_prev_chapter">上一章</string>
+    <string name="reader_next_chapter">下一章</string>
+    <string name="reader_chapter_progress">第 %1$d / %2$d 章</string>
+    <string name="reader_search_hint">搜索本书正文内容…</string>
+    <string name="reader_search_empty">未搜索到匹配内容</string>
+    <string name="reader_search_searching">正在全文检索…</string>
+    <string name="reader_search_count">找到 %1$d 处匹配</string>
+    <string name="reader_image_zoom_hint">双指捏合或双击缩放</string>
+    <string name="reader_first_page">已经是第一页</string>
+    <string name="reader_last_page">已读至全书末尾</string>
+
+    <!-- Typography Settings -->
+    <string name="setting_theme">阅读主题</string>
+    <string name="theme_paper_day">日间纸白</string>
+    <string name="theme_sepia">羊皮纸</string>
+    <string name="theme_sage">护眼绿</string>
+    <string name="theme_warm_night">夜间深灰</string>
+    <string name="theme_oled_black">纯黑 OLED</string>
+
+    <string name="setting_font_size">字号</string>
+    <string name="setting_line_height">行距</string>
+    <string name="setting_paragraph_spacing">段距</string>
+    <string name="setting_margins">页边距</string>
+    <string name="setting_font_family">字体</string>
+    <string name="font_sans">黑体</string>
+    <string name="font_serif">宋体</string>
+    <string name="font_mono">等宽</string>
+    <string name="setting_first_line_indent">首行缩进（两字）</string>
+    <string name="setting_reading_mode">阅读模式</string>
+    <string name="mode_paginated">左右分页</string>
+    <string name="mode_scroll">上下滚动</string>
+    <string name="setting_page_animation">翻页动效</string>
+    <string name="anim_slide">平移</string>
+    <string name="anim_cover">覆盖</string>
+    <string name="anim_none">无动画</string>
+    <string name="setting_volume_keys">音量键翻页</string>
+    <string name="setting_keep_screen_on">阅读时屏幕常亮</string>
+
+    <!-- Global Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_appearance">界面外观</string>
+    <string name="settings_app_theme">应用主题</string>
+    <string name="app_theme_system">跟随系统</string>
+    <string name="app_theme_light">暖纸浅色</string>
+    <string name="app_theme_dark">沉静深色</string>
+    <string name="settings_section_reading">默认阅读设置</string>
+    <string name="settings_section_about">纯离线与隐私</string>
+    <string name="settings_offline_title">100% 离线架构</string>
+    <string name="settings_offline_desc">素读未申请任何网络权限，你的书籍、阅读进度与书签完全保存在设备本地。</string>
+    <string name="settings_version">版本 %1$s</string>
+</resources>

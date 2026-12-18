@@ -1,3 +1,21 @@
+# Android & Gradle
+local.properties
+.gradle/
+.kotlin/
+.cxx/
+build/
+app/build/
+*/build/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+captures/
+.externalNativeBuild/
+.navigation/
+output.json
+
 # Operating System files
 .DS_Store
 .AppleDouble
@@ -16,6 +34,7 @@ $RECYCLE.BIN/
 .vscode/*
 !.vscode/extensions.json
 .idea/
+*.iml
 *.swp
 *.swo
 *.suo
@@ -29,32 +48,13 @@ $RECYCLE.BIN/
 .env.*.local
 *.pem
 *.key
+*.jks
+*.keystore
 
 # Logs & temporary files
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
 tmp/
 temp/
 *.tmp
 *.bak
-
-# Dependencies & build outputs (general)
-node_modules/
-dist/
-build/
-out/
-coverage/
-.cache/
-
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-.venv/
-venv/
-ENV/
-.pytest_cache/

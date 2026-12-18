@@ -1,0 +1,65 @@
+package com.sudu.reader.engine.txt
+
+import com.sudu.reader.engine.model.ContentBlock
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.nio.charset.Charset
+
+class TxtChapterParserTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun splitsChineseChaptersAndPreservesPreface() = runTest {
+        val file = tempFolder.newFile("novel_gbk.txt")
+        val text = buildString {
+            appendLine("这是一段较长的书籍简介与作者自序，用来测试正文第一章之前的前言是否会被自动保留下来。")
+            appendLine("本书讲述了一段关于阅读与时光的安静故事。")
+            appendLine()
+            appendLine("第一章 初遇书页")
+            appendLine("    清晨的阳光透过窗棂洒在桌面上。")
+            appendLine("    翻开第一页，墨香扑面而来。")
+            appendLine()
+            appendLine("第二章 午后静读")
+            appendLine("    午后的雨声淅淅沥沥，最适合静心读书。")
+        }
+        val gbk = Charset.forName("GB18030")
+        file.writeBytes(text.toByteArray(gbk))
+
+        val source = TxtBookSource.open(file)
+        source.use {
+            assertEquals(3, it.chapters.size)
+            assertEquals("前言", it.chapters[0].title)
+            assertEquals("第一章 初遇书页", it.chapters[1].title)
+            assertEquals("第二章 午后静读", it.chapters[2].title)
+
+            val ch1Blocks = it.loadChapterBlocks(1)
+            assertTrue(ch1Blocks.first() is ContentBlock.Heading)
+            assertEquals("第一章 初遇书页", (ch1Blocks.first() as ContentBlock.Heading).text)
+            assertEquals(3, ch1Blocks.size)
+            assertEquals(
+                "清晨的阳光透过窗棂洒在桌面上。",
+                (ch1Blocks[1] as ContentBlock.Paragraph).text
+            )
+        }
+    }
+
+    @Test
+    fun splitsOversizedUnchapteredTxtIntoVirtualSections() {
+        val file = tempFolder.newFile("huge_flat.txt")
+        val paragraph = "这是一段没有标准章节标题的长文测试段落，用来验证超长文本会被自动拆分成轻量的虚拟章节。\n"
+        val sb = StringBuilder()
+        repeat(1500) { sb.append(paragraph) }
+        file.writeText(sb.toString(), Charsets.UTF_8)
+
+        val chapters = TxtChapterParser.parseChapters(file, Charsets.UTF_8)
+        assertTrue("Expected multiple virtual sections, got ${chapters.size}", chapters.size >= 4)
+        assertEquals(0L, chapters.first().startByteOffset)
+        assertEquals(file.length(), chapters.last().endByteOffset)
+    }
+}
