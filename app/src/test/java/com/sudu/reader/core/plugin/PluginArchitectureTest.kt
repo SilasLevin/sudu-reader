@@ -4,6 +4,7 @@ import android.content.ContextWrapper
 import androidx.compose.ui.graphics.Color
 import com.sudu.reader.core.engine.epub.EpubFormatProvider
 import com.sudu.reader.core.engine.txt.TxtFormatProvider
+import com.sudu.reader.core.ui.reader.panels.buildTocListLayout
 import com.sudu.reader.core.ui.theme.CoreReaderThemes
 import com.sudu.reader.pluginapi.BookInfo
 import com.sudu.reader.pluginapi.ChapterMeta
@@ -233,5 +234,46 @@ class PluginArchitectureTest {
         val restored = BookmarkRecord.decode(bm.key, bm.encode())
         assertEquals(bm, restored)
         assertFalse(encoded.isEmpty())
+    }
+
+    @Test
+    fun builtInThemesAndPluginsExposeLocalizedStringResources() {
+        for (theme in CoreReaderThemes.all) {
+            assertNotNull("Missing displayNameRes on theme ${theme.id}", theme.displayNameRes)
+        }
+        for (plugin in PluginCatalog.createAll()) {
+            val meta = plugin.metadata
+            assertNotNull("Missing nameRes on plugin ${meta.id}", meta.nameRes)
+            assertNotNull("Missing summaryRes on plugin ${meta.id}", meta.summaryRes)
+            assertEquals(meta.capabilities.size, meta.capabilityResIds.size)
+            for (vp in plugin.readerViewports()) {
+                assertNotNull("Missing displayNameRes on viewport ${vp.modeId}", vp.displayNameRes)
+            }
+        }
+    }
+
+    @Test
+    fun tocListLayoutGroupsVolumesAndMapsExactItemIndices() {
+        val chapters = listOf(
+            ChapterMeta(0, "前言", "0", volumeTitle = null),
+            ChapterMeta(1, "第一章", "1", volumeTitle = "卷一 缘起"),
+            ChapterMeta(2, "第二章", "2", volumeTitle = "卷一 缘起"),
+            ChapterMeta(3, "第三章", "3", volumeTitle = "卷二 天府纵横")
+        )
+        val layout = buildTocListLayout(chapters)
+
+        assertEquals(3, layout.sections.size)
+        assertNull(layout.sections[0].volumeTitle)
+        assertEquals("卷一 缘起", layout.sections[1].volumeTitle)
+        assertEquals("卷二 天府纵横", layout.sections[2].volumeTitle)
+
+        // Expected LazyColumn items: [0:前言, 1:卷一 缘起, 2:第一章, 3:第二章, 4:卷二 天府纵横, 5:第三章]
+        assertEquals(6, layout.totalItems)
+        assertEquals(0, layout.chapterIndexToItemIndex[0])
+        assertEquals(2, layout.chapterIndexToItemIndex[1])
+        assertEquals(3, layout.chapterIndexToItemIndex[2])
+        assertEquals(5, layout.chapterIndexToItemIndex[3])
+        assertEquals("卷一 缘起", layout.itemIndexToTitle[1])
+        assertEquals("第三章", layout.itemIndexToTitle[5])
     }
 }

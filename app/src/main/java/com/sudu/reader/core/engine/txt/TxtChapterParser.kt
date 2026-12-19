@@ -10,18 +10,31 @@ object TxtChapterParser {
 
     private const val VIRTUAL_SECTION_BYTES = 24 * 1024L
     private const val MAX_SINGLE_CHAPTER_BEFORE_SPLIT = 120 * 1024L
+    private const val VOLUME_HEADER_ONLY_GAP_BYTES = 140L
+
+    private val VOLUME_PATTERNS = listOf(
+        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d]+[卷部集](?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*卷[零〇一二两三四五六七八九十百千万亿\d]+(?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*(?:Volume|VOLUME|Vol\.?|Book|BOOK|Part|PART)\s*[\dIVXLCDM]+(?:[\s:.\-—].*)?$""")
+    )
 
     private val CHAPTER_PATTERNS = listOf(
-        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d]+[章节回卷集部篇节](?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d]+[章节回篇](?:[\s　:：、.\-—].*)?$"""),
         Regex("""^\s*(?:序章|序言|楔子|引子|前言|序幕|尾声|后记|终章|番外|正文)(?:[\s　:：、.\-—].*)?$"""),
-        Regex("""^\s*(?:Chapter|CHAPTER|Part|PART|Prologue|Epilogue|Section)\s*[\dIVXLCDM]*(?:[\s:.\-—].*)?$"""),
+        Regex("""^\s*(?:Chapter|CHAPTER|Prologue|Epilogue|Section)\s*[\dIVXLCDM]*(?:[\s:.\-—].*)?$"""),
         Regex("""^\s*[【\[（(][零一二三四五六七八九十百千万\d]+[】\]）)][\s　]+.{1,36}$""")
     )
+
+    fun isVolumeHeading(line: String): Boolean {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() || trimmed.length > 64) return false
+        return VOLUME_PATTERNS.any { it.matches(trimmed) }
+    }
 
     fun isChapterHeading(line: String): Boolean {
         val trimmed = line.trim()
         if (trimmed.isEmpty() || trimmed.length > 64) return false
-        return CHAPTER_PATTERNS.any { it.matches(trimmed) }
+        return CHAPTER_PATTERNS.any { it.matches(trimmed) } || VOLUME_PATTERNS.any { it.matches(trimmed) }
     }
 
     fun parseChapters(file: File, charset: Charset): List<ChapterMeta> {
@@ -46,15 +59,20 @@ object TxtChapterParser {
             scanByteLineHeadings(file, charset)
         }
 
-        val rawChapters = buildRawChapters(headings, fileLength, file.nameWithoutExtension)
-        val balanced = splitOversizedChapters(file, isUtf16, rawChapters)
+        val rawChapters = buildRawChapters(headings, fileLength, file.nameWithoutExtension, charset)
+        val balanced = splitOversizedChapters(file, isUtf16, rawChapters, charset)
 
         return balanced.mapIndexed { idx, item ->
             item.copy(index = idx, sourceRef = item.startByteOffset.toString())
         }
     }
 
-    private data class HeadingHit(val title: String, val byteOffset: Long)
+    private data class HeadingHit(
+        val title: String,
+        val byteOffset: Long,
+        val lineEndByteOffset: Long,
+        val isVolume: Boolean
+    )
 
     private fun scanByteLineHeadings(file: File, charset: Charset): List<HeadingHit> {
         val hits = mutableListOf<HeadingHit>()
@@ -69,7 +87,7 @@ object TxtChapterParser {
                 for (i in 0 until read) {
                     val b = chunk[i]
                     if (b == '\n'.code.toByte()) {
-                        processLineBuffer(lineBuf, lineStart, charset, hits)
+                        processLineBuffer(lineBuf, lineStart, offset + 1, charset, hits)
                         lineBuf.reset()
                         lineStart = offset + 1
                     } else if (lineBuf.size() < 512) {
@@ -79,7 +97,7 @@ object TxtChapterParser {
                 }
             }
             if (lineBuf.size() > 0) {
-                processLineBuffer(lineBuf, lineStart, charset, hits)
+                processLineBuffer(lineBuf, lineStart, offset, charset, hits)
             }
         }
         return hits
@@ -88,6 +106,7 @@ object TxtChapterParser {
     private fun processLineBuffer(
         lineBuf: ByteArrayOutputStream,
         lineStart: Long,
+        lineEnd: Long,
         charset: Charset,
         hits: MutableList<HeadingHit>
     ) {
@@ -100,8 +119,9 @@ object TxtChapterParser {
             start = 3
         }
         val line = String(bytes, start, bytes.size - start, charset).trimEnd('\r').trim()
-        if (isChapterHeading(line)) {
-            hits.add(HeadingHit(title = line, byteOffset = lineStart))
+        val isVolume = isVolumeHeading(line)
+        if (isVolume || isChapterHeading(line)) {
+            hits.add(HeadingHit(title = line, byteOffset = lineStart, lineEndByteOffset = lineEnd, isVolume = isVolume))
         }
     }
 
@@ -128,8 +148,16 @@ object TxtChapterParser {
                 val len = (pos - 2) - lineStart
                 if (len in 2..300) {
                     val line = String(allBytes, lineStart, len, charset).trimEnd('\r').trim()
-                    if (isChapterHeading(line)) {
-                        hits.add(HeadingHit(title = line, byteOffset = lineStart.toLong()))
+                    val isVolume = isVolumeHeading(line)
+                    if (isVolume || isChapterHeading(line)) {
+                        hits.add(
+                            HeadingHit(
+                                title = line,
+                                byteOffset = lineStart.toLong(),
+                                lineEndByteOffset = pos.toLong(),
+                                isVolume = isVolume
+                            )
+                        )
                     }
                 }
                 lineStart = pos
@@ -139,8 +167,16 @@ object TxtChapterParser {
             val len = allBytes.size - lineStart
             if (len in 2..300) {
                 val line = String(allBytes, lineStart, len, charset).trimEnd('\r').trim()
-                if (isChapterHeading(line)) {
-                    hits.add(HeadingHit(title = line, byteOffset = lineStart.toLong()))
+                val isVolume = isVolumeHeading(line)
+                if (isVolume || isChapterHeading(line)) {
+                    hits.add(
+                        HeadingHit(
+                            title = line,
+                            byteOffset = lineStart.toLong(),
+                            lineEndByteOffset = allBytes.size.toLong(),
+                            isVolume = isVolume
+                        )
+                    )
                 }
             }
         }
@@ -150,7 +186,8 @@ object TxtChapterParser {
     private fun buildRawChapters(
         headings: List<HeadingHit>,
         fileLength: Long,
-        fallbackTitle: String
+        fallbackTitle: String,
+        charset: Charset
     ): List<ChapterMeta> {
         if (headings.isEmpty()) {
             return listOf(
@@ -160,11 +197,12 @@ object TxtChapterParser {
                     sourceRef = "0",
                     startByteOffset = 0L,
                     endByteOffset = fileLength,
-                    estimatedCharCount = estimateChars(fileLength)
+                    estimatedCharCount = estimateChars(fileLength, charset)
                 )
             )
         }
 
+        val hasNonVolumeChapters = headings.any { !it.isVolume }
         val chapters = mutableListOf<ChapterMeta>()
         if (headings.first().byteOffset > 64L) {
             val end = headings.first().byteOffset
@@ -175,26 +213,40 @@ object TxtChapterParser {
                     sourceRef = "0",
                     startByteOffset = 0L,
                     endByteOffset = end,
-                    estimatedCharCount = estimateChars(end)
+                    estimatedCharCount = estimateChars(end, charset)
                 )
             )
         }
 
+        var activeVolume: String? = null
         for (i in headings.indices) {
-            val start = headings[i].byteOffset
+            val hit = headings[i]
+            val start = hit.byteOffset
             val end = if (i + 1 < headings.size) headings[i + 1].byteOffset else fileLength
-            if (end > start) {
-                chapters.add(
-                    ChapterMeta(
-                        index = chapters.size,
-                        title = headings[i].title,
-                        sourceRef = start.toString(),
-                        startByteOffset = start,
-                        endByteOffset = end,
-                        estimatedCharCount = estimateChars(end - start)
-                    )
-                )
+            if (end <= start) continue
+
+            if (hit.isVolume && hasNonVolumeChapters) {
+                activeVolume = hit.title
+                val nextHit = headings.getOrNull(i + 1)
+                val bodyAfterHeading = (end - hit.lineEndByteOffset).coerceAtLeast(0L)
+                // Pure volume header line right before a chapter -> attach as sticky volume group
+                // instead of polluting the TOC with an empty 1-line chapter.
+                if (nextHit != null && !nextHit.isVolume && bodyAfterHeading < VOLUME_HEADER_ONLY_GAP_BYTES) {
+                    continue
+                }
             }
+
+            chapters.add(
+                ChapterMeta(
+                    index = chapters.size,
+                    title = hit.title,
+                    sourceRef = start.toString(),
+                    startByteOffset = start,
+                    endByteOffset = end,
+                    estimatedCharCount = estimateChars(end - start, charset),
+                    volumeTitle = if (hasNonVolumeChapters) activeVolume else null
+                )
+            )
         }
         return chapters
     }
@@ -202,7 +254,8 @@ object TxtChapterParser {
     private fun splitOversizedChapters(
         file: File,
         isUtf16: Boolean,
-        chapters: List<ChapterMeta>
+        chapters: List<ChapterMeta>,
+        charset: Charset
     ): List<ChapterMeta> {
         val result = mutableListOf<ChapterMeta>()
         for (chapter in chapters) {
@@ -224,7 +277,8 @@ object TxtChapterParser {
                             sourceRef = start.toString(),
                             startByteOffset = start,
                             endByteOffset = end,
-                            estimatedCharCount = estimateChars(end - start)
+                            estimatedCharCount = estimateChars(end - start, charset),
+                            volumeTitle = chapter.volumeTitle
                         )
                     )
                 }
@@ -269,5 +323,8 @@ object TxtChapterParser {
         return parts
     }
 
-    private fun estimateChars(byteCount: Long): Int = (byteCount / 2L).coerceAtLeast(1L).toInt()
+    private fun estimateChars(byteCount: Long, charset: Charset): Int {
+        val divisor = if (charset == Charsets.UTF_8) 3L else 2L
+        return (byteCount / divisor).coerceAtLeast(1L).toInt()
+    }
 }

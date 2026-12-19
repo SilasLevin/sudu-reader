@@ -13,6 +13,8 @@ import com.sudu.reader.core.engine.pagination.PaginationConfig
 import com.sudu.reader.core.plugin.PluginHost
 import com.sudu.reader.pluginapi.BookSource
 import com.sudu.reader.pluginapi.ContentBlock
+import com.sudu.reader.pluginapi.PageElement
+import com.sudu.reader.pluginapi.ReaderImageDefaults
 import com.sudu.reader.pluginapi.ReaderPage
 import com.sudu.reader.pluginapi.ReaderSessionState
 import com.sudu.reader.pluginapi.ReaderVisualSettings
@@ -99,6 +101,7 @@ class ReaderViewModel(
 
     private var saveProgressJob: Job? = null
     private var paginateJob: Job? = null
+    private var prefetchJob: Job? = null
 
     init {
         openBook()
@@ -257,10 +260,46 @@ class ReaderViewModel(
 
     private fun prefetchNeighbors(chapterIndex: Int, config: PaginationConfig) {
         val source = _bookSource ?: return
-        viewModelScope.launch {
+        prefetchJob?.cancel()
+        prefetchJob = viewModelScope.launch {
             if (chapterIndex + 1 < source.chapters.size) paginateChapterCached(chapterIndex + 1, config)
             if (chapterIndex - 1 >= 0) paginateChapterCached(chapterIndex - 1, config)
+            if (chapterIndex + 2 < source.chapters.size) paginateChapterCached(chapterIndex + 2, config)
             refreshNeighborPeeks()
+
+            val snap = _uiState.value.session
+            prefetchPageImages(snap.currentPage)
+            prefetchPageImages(snap.nextPage)
+            prefetchPageImages(snap.previousPage)
+
+            val lookAheadNext = when {
+                snap.currentPageIndex + 2 < snap.currentPages.size -> snap.currentPages.getOrNull(snap.currentPageIndex + 2)
+                snap.currentPageIndex + 1 < snap.currentPages.size -> pagesCache[chapterIndex + 1]?.firstOrNull()
+                else -> pagesCache[chapterIndex + 1]?.getOrNull(1) ?: pagesCache[chapterIndex + 2]?.firstOrNull()
+            }
+            prefetchPageImages(lookAheadNext)
+        }
+    }
+
+    private suspend fun prefetchPageImages(page: ReaderPage?) {
+        if (page == null) return
+        val fullSlice = page.singleImageSlice
+        if (fullSlice != null) {
+            loadImage(
+                fullSlice.entryPath,
+                ReaderImageDefaults.COMIC_MAX_WIDTH_PX,
+                ReaderImageDefaults.COMIC_MAX_HEIGHT_PX
+            )
+            return
+        }
+        for (element in page.elements) {
+            if (element is PageElement.ImageSlice) {
+                loadImage(
+                    element.entryPath,
+                    (element.widthPx * 1.6f).toInt().coerceAtLeast(320),
+                    (element.heightPx * 1.6f).toInt().coerceAtLeast(320)
+                )
+            }
         }
     }
 
@@ -283,15 +322,43 @@ class ReaderViewModel(
         val s = _uiState.value.session
         val cfg = lastPaginationConfig ?: return
         if (s.currentPageIndex + 1 < s.currentPages.size) {
-            viewModelScope.launch {
-                applyCurrentPageState(s.currentChapterIndex, s.currentPageIndex + 1, s.currentPages, cfg, saveProgress = true)
+            val cachedBlocks = blocksCache[s.currentChapterIndex]
+            if (cachedBlocks != null) {
+                commitPageStateSync(
+                    chapterIndex = s.currentChapterIndex,
+                    pageIndex = s.currentPageIndex + 1,
+                    pages = s.currentPages,
+                    blocks = cachedBlocks,
+                    config = cfg,
+                    saveProgress = true
+                )
+                prefetchNeighbors(s.currentChapterIndex, cfg)
+            } else {
+                viewModelScope.launch {
+                    applyCurrentPageState(s.currentChapterIndex, s.currentPageIndex + 1, s.currentPages, cfg, saveProgress = true)
+                    prefetchNeighbors(s.currentChapterIndex, cfg)
+                }
             }
         } else if (s.currentChapterIndex + 1 < s.chapters.size) {
             val nextChapter = s.currentChapterIndex + 1
-            viewModelScope.launch {
-                val pages = paginateChapterCached(nextChapter, cfg)
-                applyCurrentPageState(nextChapter, 0, pages, cfg, saveProgress = true)
+            val cachedPages = pagesCache[nextChapter]
+            val cachedBlocks = blocksCache[nextChapter]
+            if (cachedPages != null && cachedBlocks != null) {
+                commitPageStateSync(
+                    chapterIndex = nextChapter,
+                    pageIndex = 0,
+                    pages = cachedPages,
+                    blocks = cachedBlocks,
+                    config = cfg,
+                    saveProgress = true
+                )
                 prefetchNeighbors(nextChapter, cfg)
+            } else {
+                viewModelScope.launch {
+                    val pages = paginateChapterCached(nextChapter, cfg)
+                    applyCurrentPageState(nextChapter, 0, pages, cfg, saveProgress = true)
+                    prefetchNeighbors(nextChapter, cfg)
+                }
             }
         } else {
             _toastMessages.tryEmit(ReaderToastMessage.LastPage)
@@ -302,15 +369,43 @@ class ReaderViewModel(
         val s = _uiState.value.session
         val cfg = lastPaginationConfig ?: return
         if (s.currentPageIndex > 0) {
-            viewModelScope.launch {
-                applyCurrentPageState(s.currentChapterIndex, s.currentPageIndex - 1, s.currentPages, cfg, saveProgress = true)
+            val cachedBlocks = blocksCache[s.currentChapterIndex]
+            if (cachedBlocks != null) {
+                commitPageStateSync(
+                    chapterIndex = s.currentChapterIndex,
+                    pageIndex = s.currentPageIndex - 1,
+                    pages = s.currentPages,
+                    blocks = cachedBlocks,
+                    config = cfg,
+                    saveProgress = true
+                )
+                prefetchNeighbors(s.currentChapterIndex, cfg)
+            } else {
+                viewModelScope.launch {
+                    applyCurrentPageState(s.currentChapterIndex, s.currentPageIndex - 1, s.currentPages, cfg, saveProgress = true)
+                    prefetchNeighbors(s.currentChapterIndex, cfg)
+                }
             }
         } else if (s.currentChapterIndex > 0) {
             val prevChapter = s.currentChapterIndex - 1
-            viewModelScope.launch {
-                val pages = paginateChapterCached(prevChapter, cfg)
-                applyCurrentPageState(prevChapter, (pages.lastIndex).coerceAtLeast(0), pages, cfg, saveProgress = true)
+            val cachedPages = pagesCache[prevChapter]
+            val cachedBlocks = blocksCache[prevChapter]
+            if (cachedPages != null && cachedBlocks != null) {
+                commitPageStateSync(
+                    chapterIndex = prevChapter,
+                    pageIndex = (cachedPages.lastIndex).coerceAtLeast(0),
+                    pages = cachedPages,
+                    blocks = cachedBlocks,
+                    config = cfg,
+                    saveProgress = true
+                )
                 prefetchNeighbors(prevChapter, cfg)
+            } else {
+                viewModelScope.launch {
+                    val pages = paginateChapterCached(prevChapter, cfg)
+                    applyCurrentPageState(prevChapter, (pages.lastIndex).coerceAtLeast(0), pages, cfg, saveProgress = true)
+                    prefetchNeighbors(prevChapter, cfg)
+                }
             }
         } else {
             _toastMessages.tryEmit(ReaderToastMessage.FirstPage)
@@ -332,7 +427,15 @@ class ReaderViewModel(
             if (cfg != null) {
                 val pages = paginateChapterCached(safeChapter, cfg)
                 val targetPage = NativePaginator.findPageForPosition(pages, position.blockIndex, position.charOffset)
-                applyCurrentPageState(safeChapter, targetPage, pages, cfg, saveProgress = true, bumpScrollToken = true)
+                applyCurrentPageState(
+                    chapterIndex = safeChapter,
+                    pageIndex = targetPage,
+                    pages = pages,
+                    config = cfg,
+                    saveProgress = true,
+                    bumpScrollToken = true,
+                    overrideAnchor = position.copy(chapterIndex = safeChapter)
+                )
                 prefetchNeighbors(safeChapter, cfg)
             } else {
                 val progress = computeOverallProgress(safeChapter, 0f)
@@ -415,12 +518,35 @@ class ReaderViewModel(
         pages: List<ReaderPage>,
         config: PaginationConfig,
         saveProgress: Boolean,
-        bumpScrollToken: Boolean = false
+        bumpScrollToken: Boolean = false,
+        overrideAnchor: ReadingPosition? = null
+    ) {
+        val blocks = loadBlocksCached(chapterIndex)
+        commitPageStateSync(
+            chapterIndex = chapterIndex,
+            pageIndex = pageIndex,
+            pages = pages,
+            blocks = blocks,
+            config = config,
+            saveProgress = saveProgress,
+            bumpScrollToken = bumpScrollToken,
+            overrideAnchor = overrideAnchor
+        )
+    }
+
+    private fun commitPageStateSync(
+        chapterIndex: Int,
+        pageIndex: Int,
+        pages: List<ReaderPage>,
+        blocks: List<ContentBlock>,
+        config: PaginationConfig,
+        saveProgress: Boolean,
+        bumpScrollToken: Boolean = false,
+        overrideAnchor: ReadingPosition? = null
     ) {
         val safePageIdx = pageIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
         val page = pages.getOrNull(safePageIdx)
-        val blocks = loadBlocksCached(chapterIndex)
-        val anchor = if (page != null) {
+        val anchor = overrideAnchor ?: if (page != null) {
             ReadingPosition(chapterIndex, page.startBlockIndex, page.startCharOffset)
         } else {
             ReadingPosition(chapterIndex, 0, 0)
@@ -490,6 +616,10 @@ class ReaderViewModel(
             progress = s.overallProgress,
             totalChapters = s.chapters.size.coerceAtLeast(1)
         )
+    }
+
+    fun getCachedImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? {
+        return _bookSource?.getCachedImageBitmap(entryPath, maxWidthPx, maxHeightPx)
     }
 
     suspend fun loadImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? {

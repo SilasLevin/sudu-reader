@@ -48,6 +48,7 @@ $RECYCLE.BIN/
 .env.*.local
 *.pem
 *.key
+*.p8
 *.jks
 *.keystore
 

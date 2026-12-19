@@ -15,26 +15,31 @@ import kotlinx.coroutines.runBlocking
 private val Context.pluginDataStore: DataStore<Preferences> by preferencesDataStore(name = "sudu_plugin_prefs")
 
 /**
- * Persists per-plugin enable/disable switches.
+ * Persists per-plugin enable/disable switches for both built-in and external `.suduplugin` plugins.
  *
- * Each plugin is keyed individually (`plugin_enabled_<id>`) so newly vibecoded plugins
- * automatically inherit their [com.sudu.reader.pluginapi.PluginMetadata.enabledByDefault]
- * without overwriting the user's choices for existing plugins.
+ * Each plugin is keyed individually (`plugin_enabled_<id>`) so newly installed or vibecoded plugins
+ * inherit their default enabled state without overwriting existing user preferences.
  */
 class PluginPreferences(private val context: Context) {
 
     private fun keyFor(pluginId: String) = booleanPreferencesKey("plugin_enabled_$pluginId")
 
     fun observeEnabledIds(catalog: List<SuDuPlugin>): Flow<Set<String>> =
-        context.pluginDataStore.data.map { prefs -> resolveEnabledSet(prefs, catalog) }
+        observeEnabledIdsByDefaults(catalog.associate { it.metadata.id to it.metadata.enabledByDefault })
+
+    fun observeEnabledIdsByDefaults(defaultsById: Map<String, Boolean>): Flow<Set<String>> =
+        context.pluginDataStore.data.map { prefs -> resolveEnabledSet(prefs, defaultsById) }
 
     /**
      * Synchronous snapshot read once during Application.onCreate() so the booted
      * PluginHost initializes only the user's enabled plugins (restart-to-apply model).
      */
-    fun readEnabledIdsAtBoot(catalog: List<SuDuPlugin>): Set<String> = runBlocking {
+    fun readEnabledIdsAtBoot(catalog: List<SuDuPlugin>): Set<String> =
+        readEnabledIdsAtBootByDefaults(catalog.associate { it.metadata.id to it.metadata.enabledByDefault })
+
+    fun readEnabledIdsAtBootByDefaults(defaultsById: Map<String, Boolean>): Set<String> = runBlocking {
         val prefs = context.pluginDataStore.data.first()
-        resolveEnabledSet(prefs, catalog)
+        resolveEnabledSet(prefs, defaultsById)
     }
 
     suspend fun setPluginEnabled(pluginId: String, enabled: Boolean) {
@@ -43,10 +48,16 @@ class PluginPreferences(private val context: Context) {
         }
     }
 
-    private fun resolveEnabledSet(prefs: Preferences, catalog: List<SuDuPlugin>): Set<String> {
-        return catalog.mapNotNull { plugin ->
-            val enabled = prefs[keyFor(plugin.metadata.id)] ?: plugin.metadata.enabledByDefault
-            if (enabled) plugin.metadata.id else null
+    suspend fun clearPluginPreference(pluginId: String) {
+        context.pluginDataStore.edit { prefs ->
+            prefs.remove(keyFor(pluginId))
+        }
+    }
+
+    private fun resolveEnabledSet(prefs: Preferences, defaultsById: Map<String, Boolean>): Set<String> {
+        return defaultsById.mapNotNull { (pluginId, defaultEnabled) ->
+            val enabled = prefs[keyFor(pluginId)] ?: defaultEnabled
+            if (enabled) pluginId else null
         }.toSet()
     }
 }

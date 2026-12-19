@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head>
+    <meta name="dtb:uid" content="urn:sudu:starter-guide:zh:v1"/>
+    <meta name="dtb:depth" content="1"/>
+  </head>
+  <docTitle>
+    <text>欢迎来到素读</text>
+  </docTitle>
+  <navMap>
+    <navPoint id="np1" playOrder="1">
+      <navLabel><text>第一章 你好，这里是素读</text></navLabel>
+      <content src="text/ch01.xhtml"/>
+    </navPoint>
+    <navPoint id="np2" playOrder="2">
+      <navLabel><text>第二章 阅读手势与排版定制</text></navLabel>
+      <content src="text/ch02.xhtml"/>
+    </navPoint>
+    <navPoint id="np3" playOrder="3">
+      <navLabel><text>第三章 导书与整理你的书架</text></navLabel>
+      <content src="text/ch03.xhtml"/>
+    </navPoint>
+    <navPoint id="np4" playOrder="4">
+      <navLabel><text>第四章 四枚内置插件，开箱即用</text></navLabel>
+      <content src="text/ch04.xhtml"/>
+    </navPoint>
+    <navPoint id="np5" playOrder="5">
+      <navLabel><text>第五章 外部插件与 AI 自由改造</text></navLabel>
+      <content src="text/ch05.xhtml"/>
+    </navPoint>
+    <navPoint id="np6" playOrder="6">
+      <navLabel><text>第六章 开始你的静心阅读</text></navLabel>
+      <content src="text/ch06.xhtml"/>
+    </navPoint>
+  </navMap>
+</ncx>

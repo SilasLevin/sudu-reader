@@ -51,6 +51,19 @@
                 <data android:pathPattern=".*\\.txt" />
                 <data android:pathPattern=".*\\.TXT" />
             </intent-filter>
+
+            <!-- Open external .suduplugin packages directly from Files, WeChat, Downloads, etc. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.suduplugin" />
+                <data android:pathPattern=".*\\.SUDUPLUGIN" />
+            </intent-filter>
         </activity>
     </application>
 

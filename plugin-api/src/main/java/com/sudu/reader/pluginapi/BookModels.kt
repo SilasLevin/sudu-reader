@@ -34,7 +34,9 @@ data class ChapterMeta(
     val sourceRef: String,
     val startByteOffset: Long = 0L,
     val endByteOffset: Long = 0L,
-    val estimatedCharCount: Int = 0
+    val estimatedCharCount: Int = 0,
+    /** Optional enclosing volume/part heading (e.g. EPUB nested TOC or TXT volume header). */
+    val volumeTitle: String? = null
 )
 
 enum class InlineSpanStyle {
@@ -142,6 +144,9 @@ interface BookSource : Closeable {
     suspend fun loadChapterBlocks(chapterIndex: Int): List<ContentBlock>
 
     suspend fun getImageDimensions(entryPath: String): Pair<Int, Int>? = null
+
+    /** Synchronous in-memory bitmap cache lookup for flicker-free page turns. */
+    fun getCachedImageBitmap(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? = null
 
     suspend fun loadImageBitmap(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? = null
 

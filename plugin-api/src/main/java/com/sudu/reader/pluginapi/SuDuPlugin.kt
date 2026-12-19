@@ -1,7 +1,10 @@
 package com.sudu.reader.pluginapi
 
 import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import java.io.InputStream
 
 enum class PluginCategory {
     READING_TOOL,
@@ -20,8 +23,25 @@ data class PluginMetadata(
     val author: String = "SuDu",
     val category: PluginCategory = PluginCategory.READING_TOOL,
     val enabledByDefault: Boolean = true,
-    val capabilities: List<String> = emptyList()
-)
+    val capabilities: List<String> = emptyList(),
+    @StringRes val nameRes: Int? = null,
+    @StringRes val summaryRes: Int? = null,
+    val capabilityResIds: List<Int> = emptyList()
+) {
+    @Composable
+    fun resolveName(): String = nameRes?.let { stringResource(it) } ?: name
+
+    @Composable
+    fun resolveSummary(): String = summaryRes?.let { stringResource(it) } ?: summary
+
+    @Composable
+    fun resolveCapabilities(): List<String> =
+        if (capabilityResIds.isNotEmpty()) {
+            capabilityResIds.map { stringResource(it) }
+        } else {
+            capabilities
+        }
+}
 
 /**
  * Runtime context provided to an enabled plugin during [SuDuPlugin.onInitialize].
@@ -29,6 +49,18 @@ data class PluginMetadata(
 interface PluginContext {
     val appContext: Context
     val storage: PluginStorage
+
+    /**
+     * Opens a read-only asset packaged under `assets/` inside an external `.suduplugin` archive.
+     * Built-in plugins or plugins without packaged assets return `null`.
+     */
+    fun openAsset(relativePath: String): InputStream? = null
+
+    /**
+     * Lists relative asset paths under `assets/<dirPath>` inside an external `.suduplugin` archive.
+     * Pass an empty string to list all packaged assets.
+     */
+    fun listAssets(dirPath: String = ""): List<String> = emptyList()
 }
 
 /**

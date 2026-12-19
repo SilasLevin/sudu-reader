@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.math.abs
 
@@ -121,16 +122,40 @@ class BookImporter(
     suspend fun importSingleUri(uri: Uri): SingleImportResult = withContext(Dispatchers.IO) {
         val displayName = resolveDisplayName(uri)
         val mimeType = context.contentResolver.getType(uri)
+        val inputStream = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
+            ?: return@withContext SingleImportResult.UnsupportedOrFailed
+        importStream(
+            inputStream = inputStream,
+            displayName = displayName,
+            mimeType = mimeType
+        )
+    }
 
+    suspend fun importAsset(
+        assetPath: String,
+        displayName: String? = assetPath.substringAfterLast('/'),
+        mimeType: String? = null
+    ): SingleImportResult = withContext(Dispatchers.IO) {
+        val inputStream = runCatching { context.assets.open(assetPath) }.getOrNull()
+            ?: return@withContext SingleImportResult.UnsupportedOrFailed
+        importStream(
+            inputStream = inputStream,
+            displayName = displayName,
+            mimeType = mimeType
+        )
+    }
+
+    suspend fun importStream(
+        inputStream: InputStream,
+        displayName: String?,
+        mimeType: String? = null
+    ): SingleImportResult = withContext(Dispatchers.IO) {
         val tempFile = File.createTempFile("import_", ".tmp", context.cacheDir)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var totalBytes = 0L
             val headerBuffer = ByteArray(16)
             var headerRead = 0
-
-            val inputStream = context.contentResolver.openInputStream(uri)
-                ?: return@withContext SingleImportResult.UnsupportedOrFailed
 
             inputStream.use { input ->
                 FileOutputStream(tempFile).use { output ->

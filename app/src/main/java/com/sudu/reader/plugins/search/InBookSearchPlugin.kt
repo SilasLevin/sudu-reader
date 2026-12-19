@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +34,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -63,13 +67,19 @@ class InBookSearchPlugin : SuDuPlugin {
 
     override val metadata = PluginMetadata(
         id = "in-book-search",
-        name = "书内全文搜索",
-        summary = "跨章节全文检索关键词并高亮上下文片段，点击结果直达正文位置。",
+        name = "In-Book Search",
+        summary = "Search keywords across all chapters with highlighted context snippets and instant jump.",
         version = "1.0.0",
         author = "SuDu",
         category = PluginCategory.READING_TOOL,
         enabledByDefault = true,
-        capabilities = listOf("顶栏入口", "全文检索")
+        capabilities = listOf("Top Bar Entry", "Full-Text Search"),
+        nameRes = R.string.plugin_search_name,
+        summaryRes = R.string.plugin_search_summary,
+        capabilityResIds = listOf(
+            R.string.plugin_search_cap_top,
+            R.string.plugin_search_cap_fulltext
+        )
     )
 
     override fun readerActions(): List<ReaderActionContribution> = listOf(
@@ -103,7 +113,11 @@ class InBookSearchPlugin : SuDuPlugin {
                 onDismiss: () -> Unit
             ) {
                 val scope = rememberCoroutineScope()
+                val focusManager = LocalFocusManager.current
+                val keyboardController = LocalSoftwareKeyboardController.current
+                val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
                 var query by remember { mutableStateOf("") }
+                var submittedQuery by remember { mutableStateOf("") }
                 var results by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
                 var isSearching by remember { mutableStateOf(false) }
                 var searchJob by remember { mutableStateOf<Job?>(null) }
@@ -111,11 +125,14 @@ class InBookSearchPlugin : SuDuPlugin {
                 fun triggerSearch(q: String) {
                     searchJob?.cancel()
                     val trimmed = q.trim()
+                    submittedQuery = trimmed
                     if (trimmed.isEmpty()) {
                         results = emptyList()
                         isSearching = false
                         return
                     }
+                    focusManager.clearFocus(force = true)
+                    keyboardController?.hide()
                     val source = controller.bookSource ?: return
                     searchJob = scope.launch {
                         isSearching = true
@@ -124,16 +141,25 @@ class InBookSearchPlugin : SuDuPlugin {
                     }
                 }
 
-                ModalBottomSheet(onDismissRequest = onDismiss) {
+                ModalBottomSheet(
+                    onDismissRequest = onDismiss,
+                    sheetState = sheetState,
+                    modifier = Modifier.statusBarsPadding()
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .fillMaxHeight(0.80f)
+                            .fillMaxHeight(0.82f)
                             .padding(horizontal = 16.dp)
                     ) {
                         OutlinedTextField(
                             value = query,
-                            onValueChange = { query = it },
+                            onValueChange = {
+                                query = it
+                                if (it.isBlank()) {
+                                    triggerSearch("")
+                                }
+                            },
                             placeholder = { Text(stringResource(R.string.reader_search_hint)) },
                             singleLine = true,
                             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
@@ -162,7 +188,7 @@ class InBookSearchPlugin : SuDuPlugin {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(vertical = 8.dp)
                             )
-                        } else if (query.isNotBlank()) {
+                        } else if (submittedQuery.isNotBlank()) {
                             Text(
                                 text = if (results.isEmpty()) {
                                     stringResource(R.string.reader_search_empty)
@@ -180,7 +206,7 @@ class InBookSearchPlugin : SuDuPlugin {
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (query.isNotBlank()) {
+                                if (submittedQuery.isNotBlank()) {
                                     Text(
                                         text = stringResource(R.string.reader_search_empty),
                                         style = MaterialTheme.typography.bodyMedium,
@@ -197,6 +223,7 @@ class InBookSearchPlugin : SuDuPlugin {
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
+                                                keyboardController?.hide()
                                                 controller.jumpToPosition(
                                                     ReadingPosition(
                                                         chapterIndex = hit.chapterIndex,

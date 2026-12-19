@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,8 @@ import java.util.Locale
 @Composable
 fun TypographySheet(
     settings: ReaderSettings,
+    activeThemeId: String = settings.readerThemeId,
+    activeReadingModeId: String = settings.readingModeId,
     availableThemes: List<ReaderThemePalette>,
     extraViewports: List<ReaderViewportPlugin>,
     onDismiss: () -> Unit,
@@ -64,7 +67,10 @@ fun TypographySheet(
     onReadingModeSelected: (String) -> Unit,
     onPageAnimationSelected: (PageTurnAnimation) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -82,7 +88,7 @@ fun TypographySheet(
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 availableThemes.forEach { themePalette ->
-                    val selected = settings.readerThemeId.equals(themePalette.id, ignoreCase = true)
+                    val selected = activeThemeId.equals(themePalette.id, ignoreCase = true)
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
@@ -115,7 +121,7 @@ fun TypographySheet(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = themePalette.displayName,
+                            text = themePalette.resolveDisplayName(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -199,21 +205,21 @@ fun TypographySheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     FilterChip(
-                        selected = settings.readingModeId == CoreReadingModes.PAGINATED,
+                        selected = activeReadingModeId == CoreReadingModes.PAGINATED,
                         onClick = { onReadingModeSelected(CoreReadingModes.PAGINATED) },
                         label = { Text(stringResource(R.string.mode_paginated)) }
                     )
                     extraViewports.forEach { vp ->
                         FilterChip(
-                            selected = settings.readingModeId == vp.modeId,
+                            selected = activeReadingModeId == vp.modeId,
                             onClick = { onReadingModeSelected(vp.modeId) },
-                            label = { Text(vp.displayName) }
+                            label = { Text(vp.resolveDisplayName()) }
                         )
                     }
                 }
             }
 
-            if (settings.readingModeId == CoreReadingModes.PAGINATED) {
+            if (activeReadingModeId == CoreReadingModes.PAGINATED) {
                 SectionLabel(stringResource(R.string.setting_page_animation))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     PageTurnAnimation.entries.forEach { anim ->
@@ -246,7 +252,10 @@ fun BrightnessSheet(
     onFollowSystemChange: (Boolean) -> Unit,
     onBrightnessChange: (Float) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.statusBarsPadding()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,9 +1,24 @@
-# 素读 SuDu — 轻量、可自由改造的离线安卓阅读器
+# 素读 SuDu — 纯离线、可自由插拔外部插件的开源安卓阅读器
 
-> **一间已经能舒适入住的房子，同时预留了标准电路与开关 —— 你可以用 AI（Vibe-Coding）按自己的喜好随时加装、拆改任何功能。**
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Offline](https://img.shields.io/badge/Network-100%25%20Offline-brightgreen.svg)](#隐私与离线承诺)
+[![CI](https://github.com/SilasLevin/sudu-reader/actions/workflows/ci.yml/badge.svg)](https://github.com/SilasLevin/sudu-reader/actions/workflows/ci.yml)
 
-素读（SuDu）是一款 100% 离线、零第三方重依赖的开源安卓阅读器（Kotlin + Jetpack Compose）。
-核心底座保持极简稳固，**书与漫画的差异化体验、扩展阅读模式与辅助工具全部通过统一的 `SuDuPlugin` 接口插件化**，并内置可视化**插件管理开关**（打开/关闭后一键重启生效）。
+> **一间已经能舒适入住的房子，同时预留了标准电路与开关 —— 既可以直接导入他人发布的 `.suduplugin` 插件包，也可以用 AI（Vibe-Coding）按自己的喜好随时加装、拆改任何功能。**
+
+素读（SuDu）是一款 **100% 离线、零网络权限、零第三方重依赖**的原生安卓阅读器（Kotlin + Jetpack Compose）。
+核心底座保持极简稳固，**书与漫画的差异化体验、扩展阅读模式与辅助工具全部通过统一的 `SuDuPlugin` 接口插件化**，支持可视化开关、免重编译导入外部 `.suduplugin` 插件包与启动崩溃熔断保护。
+
+---
+
+## 下载与安装
+
+前往 [Releases 页面](https://github.com/SilasLevin/sudu-reader/releases/tag/v1.0.0) 下载最新资产：
+- **`sudu-v1.0.0-preview.apk`**：安卓预览安装包（debug 签名，可直接安装体验，要求 Android 8.0 / API 26 及以上）。
+- **`example.eink-theme-1.0.0.suduplugin`**：官方示例外部插件（墨水屏高对比主题 + 规则文本净化，未签名，可用于测试外部插件导入流程）。
+- **`plugin-api-1.0.0.aar`**：独立的插件开发 SDK 包，供离线开发外部插件时 `compileOnly` 引用。
+
+首次安装打开 App 后，书架会自动导入图文并茂的内置引导书 **《欢迎来到素读》**（中/英文跟随系统语言），带你快速熟悉手势、导书、插件与 AI 定制玩法；你也可以随时长按移除，或在 **设置 → 使用指南** 一键重新打开。
 
 ---
 
@@ -13,7 +28,7 @@
 - **本地书架**：SAF 单/多文件导入、文件夹递归导入、外部应用直开（`ACTION_VIEW`）、SHA-256 内容去重、自动封面、自定义分组、搜索、排序与网格/列表双视图。
 - **格式引擎（`BookFormatRegistry`）**：原生内置纯 Kotlin **EPUB** 与 **TXT**（UTF-8 / UTF-16 / GB18030 自动识别 + 中英文自动分章），外部格式插件可同级接入。
 - **原生分页阅读器**：基于 Android `StaticLayout`（带页面布局缓存，翻页丝滑无掉帧），支持目录跳转、全书加权进度条、5 套护眼主题、字号/行距/段距/边距/字体/首行缩进、平移/覆盖/无动画翻页、独立亮度、音量键翻页与防息屏。
-- **插件宿主与管理（设置 → 插件管理）**：按需启用/停用已集成的插件，未启用的插件启动时不加载、零界面入侵。
+- **可视化插件宿主（设置 → 插件管理）**：内置插件与外部 `.suduplugin` 统一管理，按需启停并一键重启生效；未启用的插件启动时不加载、零界面入侵。
 
 ### 2. 首批内置示范插件（默认全部开启，可随时关闭）
 | 插件 ID | 名称 | 分类 | 说明（同时作为 AI 改造样板） |
@@ -25,35 +40,73 @@
 
 ---
 
-## 插件接口支持哪 6 类扩展？
+## 独立外部插件生态（`.suduplugin`）
 
-所有插件均只需实现 `pluginapi/SuDuPlugin.kt`（所有钩子默认空实现，按需重写）：
+无需重新编译素读 App，即可在手机端直接安装、更新、卸载独立的 `.suduplugin` 插件包（**设置 → 插件管理 → 导入插件**，或在文件管理器/微信中点击插件包选择「用素读打开」）。
+
+### 6 类扩展接口（`plugin-api`）
+所有内置与外部插件均实现 [`plugin-api`](plugin-api/) 下的 `SuDuPlugin`（钩子默认空实现，按需重写）：
 1. **书籍格式 (`bookFormats`)**：接入 CBZ/ZIP 漫画包、PDF、Markdown 等新格式，自动融入导书、文件夹扫描与打开流程。
-2. **内容管道 (`contentTransformers`)**：在章节渲染前拦截处理 `ContentBlock`（如繁简转换、广告净化、词汇替换、批注注入）。
-3. **阅读模式 (`readerViewports`)**：注册全新阅读视图（如日漫从右到左翻页、条漫无缝拼接、平板双栏）。
+2. **内容管道 (`contentTransformers`)**：在章节渲染前拦截处理 `ContentBlock`（繁简转换、广告净化、词汇替换、批注注入）。
+3. **阅读模式 (`readerViewports`)**：注册全新阅读视图（日漫从右到左翻页、条漫无缝拼接、平板双栏）。
 4. **单页与看图拦截 (`paginatedPageInterceptors` / `inlineImageOverlayHandler`)**：接管特定页面手势与插图浮层。
 5. **阅读器 UI 与主题 (`readerActions` / `readerPanels` / `readerOverlays` / `readerThemes`)**：向顶栏/底栏注入按钮、弹出面板、悬浮层（TTS 播放条/番茄钟）或自定义配色主题。
-6. **书架扩展与插件存储 (`bookshelfTopActions` / `bookshelfBookActions` / `PluginStorage`)**：扩展书架菜单，并使用按 `pluginId` 自动隔离的持久化存储（**无需改动 Room 数据库迁移**）。
+6. **书架扩展与插件存储 (`bookshelfTopActions` / `bookshelfBookActions` / `PluginStorage`)**：扩展书架菜单，使用按 `pluginId` 隔离的持久化存储（**无需改动 Room 数据库迁移**），并可通过 `PluginContext.openAsset()` 读取随包静态资产。
+
+### 安全与稳定性机制
+- **ECDSA P-256 签名与 TOFU 校验**：首次安装签名插件后记录作者公钥指纹，后续同 ID 更新必须匹配同一签名，防篡改与伪冒；未签名包会明确提示 SHA-256 与风险确认。
+- **内部包加载隔离**：通过 `CoreBlockingClassLoader` 阻止外部插件访问 `com.sudu.reader.core.*` 与内置插件内部实现。
+- **启动崩溃熔断安全模式**：若外部插件导致连续启动异常，安全模式会自动暂停所有外部插件，确保你始终能进入书架并排查、关闭或卸载问题插件。
 
 ---
 
-## 用 Vibe-Coding 改造你的专属阅读器
+## 社区插件去哪找 / 怎么发布？
 
-1. Clone 本仓库并用你喜欢的 AI 编程工具打开（仓库根目录的 [`AGENTS.md`](AGENTS.md) 已写好完整架构地图与插件模板，AI 会自动遵守边界）。
-2. 直接告诉 AI 你想加什么，例如：
-   - *“请阅读 `AGENTS.md`，在 `plugins/cbz/` 下写一个 CBZ/ZIP 漫画包格式插件并注册到 `PluginCatalog.kt`。”*
-   - *“请阅读 `AGENTS.md`，在 `plugins/tts/` 下写一个基于 Android `TextToSpeech` 的离线听书插件，带悬浮播放控制条。”*
-   - *“请阅读 `AGENTS.md`，在 `plugins/timer/` 下写一个阅读计时与番茄钟浮层插件，并用 `PluginStorage` 记录每日阅读分钟数。”*
-   - *“请阅读 `AGENTS.md`，在 `plugins/rtl_manga/` 下写一个从右到左翻页的日漫阅读模式插件。”*
-3. 构建安装：
-   ```powershell
-   .\gradlew.bat testDebugUnitTest
-   .\gradlew.bat assembleDebug
-   ```
-4. 在 App 内打开 **设置 → 插件管理**，即可像家里的电闸一样自由开关每个插件（修改后点击「立即重启」生效）。
+我们采用**「插件包各自托管，插件目录集中汇总」**的轻量模式：
+
+- **浏览与下载插件**：打开 App 内 **设置 → 插件管理**，点击右上角「社区插件目录」图标，或直接访问 [GitHub Discussions · Plugins](https://github.com/SilasLevin/sudu-reader/discussions/categories/plugins)。
+- **发布你的插件（3 步）**：
+  1. 使用 [`plugin-sdk-template/`](plugin-sdk-template/) 模板开发插件（独立仓库可引用 JitPack 坐标 `com.github.SilasLevin.sudu-reader:plugin-api:v1.0.0`，或从 Releases 下载 `plugin-api-1.0.0.aar` 放入 `libs/`）。
+  2. 运行 `generatePluginKey`（仅首次）与 `packageSuduPlugin` 打包并签名 `.suduplugin`（切勿提交 `signing/plugin-private.p8`），将插件包上传到**你自己 GitHub 仓库的 Releases**。
+  3. 前往本仓库 [Discussions · Plugins](https://github.com/SilasLevin/sudu-reader/discussions/categories/plugins) 按表单模板发帖，填入简介、截图、Release 下载链接与公钥指纹即可被社区用户发现。
 
 ---
 
-## 隐私与离线约定
+## 用 AI（Vibe-Coding）定制你的专属插件
 
-素读核心默认 **零网络权限**（`AndroidManifest.xml` 中不声明 `INTERNET`）。若你计划通过 vibecoding 增加联网插件（如 AI 伴读、WebDAV 同步、在线书源），只需在 `AndroidManifest.xml` 中按需补充 `android.permission.INTERNET` 即可。
+即使不熟悉安卓开发，也可以在 App 内打开 **设置 → 插件管理**，滑到底部找到 **「用 AI 定制 .suduplugin 插件」** 卡片：
+1. 点击 **复制提示词**（已预填本仓库地址、架构约束与打包命令），粘贴给你常用的 AI 编程助手。
+2. 在末尾写下你的想法，例如：
+   - *“开发一个支持 CBZ/ZIP 漫画包的格式插件，打包成 `.suduplugin`。”*
+   - *“做一个基于 Android `TextToSpeech` 的离线听书插件，带悬浮播放控制条。”*
+   - *“做一个阅读计时与番茄钟浮层插件，并用 `PluginStorage` 记录每日阅读分钟数。”*
+   - *“做一个从右到左翻页的日漫阅读模式插件。”*
+3. 把 AI 生成的 `.suduplugin` 传到手机导入并重启即可生效。如果你想直接改造整个 App，也可以克隆本仓库并让 AI 先阅读 [`AGENTS.md`](AGENTS.md)。
+
+---
+
+## 从源码构建
+
+### Windows（PowerShell）
+```powershell
+.\gradlew.bat :plugin-api:testDebugUnitTest :plugin-api:publishToMavenLocal
+.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+.\gradlew.bat -p plugin-sdk-template testDebugUnitTest packageSuduPlugin
+```
+
+### macOS / Linux
+```bash
+./gradlew :plugin-api:testDebugUnitTest :plugin-api:publishToMavenLocal
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+./gradlew -p plugin-sdk-template testDebugUnitTest packageSuduPlugin
+```
+
+---
+
+## 隐私与离线承诺
+
+素读核心在 `AndroidManifest.xml` 中**不声明任何网络权限（无 `INTERNET`）**，所有书籍、阅读进度、书签与外部插件数据均 100% 保存在你的设备本地。若你希望自行二次开发联网功能（如 AI 伴读、WebDAV 同步、在线书源），可按需在 `AndroidManifest.xml` 中自行补充权限。
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。

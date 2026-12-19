@@ -396,11 +396,13 @@ fun BookshelfScreen(
             }
 
             if (state.books.isEmpty()) {
-                EmptyShelfState(
-                    hasAnyBooks = state.totalBookCount > 0,
-                    onImportFiles = { filePickerLauncher.launch(supportedMimeTypes) },
-                    onImportFolder = { folderPickerLauncher.launch(null) }
-                )
+                if (!state.isInitializing) {
+                    EmptyShelfState(
+                        hasAnyBooks = state.totalBookCount > 0,
+                        onImportFiles = { filePickerLauncher.launch(supportedMimeTypes) },
+                        onImportFolder = { folderPickerLauncher.launch(null) }
+                    )
+                }
             } else if (state.viewMode == BookshelfViewMode.GRID) {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 104.dp),

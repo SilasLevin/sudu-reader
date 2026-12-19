@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
+<head>
+  <title>Chapter 5 · External Plugins &amp; AI Customization</title>
+</head>
+<body>
+  <h1>Chapter 5 · External Plugins &amp; AI Customization</h1>
+
+  <p>The four built-in plugins are just the beginning. SuDu exposes its full extension bus so you can add new capabilities <strong>without ever recompiling the app</strong>.</p>
+
+  <img src="../images/architecture.png" alt="SuDu modular architecture diagram — core foundation, plugin-api bus, and built-in/external plugins"/>
+
+  <h2>Import Standalone .suduplugin Packages</h2>
+  <p>External plugins are distributed as standalone <strong>.suduplugin</strong> files. They can register new book formats (CBZ, PDF, Markdown), text content transformers (cleanup filters, script conversion), new reading modes, custom color themes, floating overlays, or bookshelf actions. Installing one is just like importing a book:</p>
+  <ul>
+    <li>Open <strong>Settings → Plugins</strong> and tap the <strong>Community plugins</strong> button in the top bar to browse and download plugins shared by the community;</li>
+    <li>Tap <strong>Import .suduplugin</strong> to select a local <em>.suduplugin</em> file;</li>
+    <li>Or tap a <em>.suduplugin</em> file directly in your file manager or messaging app and choose <em>Open with SuDu</em>.</li>
+  </ul>
+
+  <h2>Offline Safety &amp; Crash Protection</h2>
+  <p>External plugins run strictly within SuDu's offline sandbox (no network permission) with multiple built-in safeguards: <strong>ECDSA signature &amp; key-fingerprint verification</strong> (future updates for the same plugin ID must match the original signer), clear warnings for unsigned packages, core-class isolation, and an automatic <strong>Boot Crash Safe Mode</strong>—if a faulty plugin causes repeated startup crashes, SuDu pauses all external plugins automatically so you can safely disable or uninstall it.</p>
+
+  <h2>Build Custom Plugins with AI</h2>
+  <p>You don't need to be an Android developer to add features tailored to your habits. Open <strong>Settings → Plugins</strong> and scroll to the <strong>Build Custom Plugins with AI</strong> card:</p>
+  <ul>
+    <li>Tap <strong>Copy Prompt</strong> to grab a ready-made engineering prompt containing SuDu's architecture rules and packaging commands;</li>
+    <li>Paste it into your favorite AI coding assistant and describe your idea at the end—such as <em>CBZ comic support</em>, an <em>E-Ink high-contrast theme</em>, an <em>offline TTS player bar</em>, or a <em>Pomodoro reading timer</em>;</li>
+    <li>Transfer the generated <em>.suduplugin</em> package to your phone, import it, and tap <strong>Restart</strong>.</li>
+  </ul>
+
+  <blockquote>Tip: Need SuDu's open-source repository URL? Open <strong>Settings → Offline &amp; Privacy</strong> and tap the repository card to copy it anytime.</blockquote>
+</body>
+</html>

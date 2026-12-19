@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.sudu.reader.core.data.db.entity.BookEntity
 import com.sudu.reader.core.data.db.entity.ShelfGroupEntity
 import com.sudu.reader.core.data.importer.ImportSummary
+import com.sudu.reader.core.data.importer.StarterBookSeeder
+import com.sudu.reader.core.data.importer.StarterSeedingStatus
 import com.sudu.reader.core.data.prefs.BookshelfSort
 import com.sudu.reader.core.data.prefs.BookshelfViewMode
 import com.sudu.reader.core.data.prefs.ReaderPreferences
@@ -37,7 +39,8 @@ data class BookshelfUiState(
     val searchQuery: String = "",
     val sort: BookshelfSort = BookshelfSort.RECENT,
     val viewMode: BookshelfViewMode = BookshelfViewMode.GRID,
-    val isImporting: Boolean = false
+    val isImporting: Boolean = false,
+    val isInitializing: Boolean = true
 )
 
 sealed class BookshelfEvent {
@@ -47,7 +50,8 @@ sealed class BookshelfEvent {
 
 class BookshelfViewModel(
     private val repository: BookRepository,
-    private val preferences: ReaderPreferences
+    private val preferences: ReaderPreferences,
+    private val starterBookSeeder: StarterBookSeeder
 ) : ViewModel() {
 
     private val selectedFilter = MutableStateFlow<GroupFilter>(GroupFilter.All)
@@ -56,6 +60,12 @@ class BookshelfViewModel(
 
     private val _events = MutableSharedFlow<BookshelfEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<BookshelfEvent> = _events.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            starterBookSeeder.seedIfNeeded()
+        }
+    }
 
     val allBookInfos: StateFlow<List<BookInfo>> = repository.observeAllBooks()
         .map { list -> list.map { it.toBookInfo() } }
@@ -70,8 +80,19 @@ class BookshelfViewModel(
         repository.observeAllGroups(),
         preferences.settingsFlow,
         selectedFilter,
-        combine(searchQuery, isImporting) { q, imp -> q to imp }
-    ) { allBooks, groups, settings, filter, (query, importing) ->
+        combine(searchQuery, isImporting, starterBookSeeder.seedingStatus) { q, imp, status ->
+            Triple(q, imp, status)
+        }
+    ) { allBooks, groups, settings, filter, (query, importing, seedingStatus) ->
+        if (seedingStatus is StarterSeedingStatus.Seeded && allBooks.any { it.id == seedingStatus.bookId }) {
+            starterBookSeeder.acknowledgeSeededBookObserved()
+        }
+        val waitingForSeededBook = when (seedingStatus) {
+            StarterSeedingStatus.Running -> allBooks.isEmpty()
+            is StarterSeedingStatus.Seeded -> allBooks.isEmpty()
+            StarterSeedingStatus.Completed -> false
+        }
+
         val trimmedQuery = query.trim()
 
         val filtered = allBooks.filter { book ->
@@ -105,7 +126,8 @@ class BookshelfViewModel(
             searchQuery = query,
             sort = settings.bookshelfSort,
             viewMode = settings.bookshelfViewMode,
-            isImporting = importing
+            isImporting = importing,
+            isInitializing = waitingForSeededBook
         )
     }.stateIn(
         scope = viewModelScope,
@@ -199,11 +221,12 @@ class BookshelfViewModel(
     companion object {
         fun factory(
             repository: BookRepository,
-            preferences: ReaderPreferences
+            preferences: ReaderPreferences,
+            starterBookSeeder: StarterBookSeeder
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return BookshelfViewModel(repository, preferences) as T
+                return BookshelfViewModel(repository, preferences, starterBookSeeder) as T
             }
         }
     }

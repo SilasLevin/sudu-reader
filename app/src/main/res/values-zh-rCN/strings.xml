@@ -69,7 +69,13 @@
     <string name="reader_follow_system_brightness">跟随系统</string>
     <string name="reader_bookmark_added">已添加书签</string>
     <string name="reader_bookmark_removed">已移除书签</string>
+    <string name="reader_bookmark_image_placeholder">[图片]</string>
     <string name="reader_no_bookmarks">暂无书签，阅读时点击右上角书签图标即可收藏当前位置。</string>
+    <string name="toc_go_bottom">去底部</string>
+    <string name="toc_go_top">去顶部</string>
+    <string name="toc_total_chapters">共 %1$d 章</string>
+    <string name="toc_char_count">约 %1$d 字</string>
+    <string name="toc_locate_current">定位当前章</string>
     <string name="reader_prev_chapter">上一章</string>
     <string name="reader_next_chapter">下一章</string>
     <string name="reader_chapter_progress">第 %1$d / %2$d 章</string>
@@ -83,11 +89,11 @@
 
     <!-- Typography Settings -->
     <string name="setting_theme">阅读主题</string>
-    <string name="theme_paper_day">日间纸白</string>
+    <string name="theme_paper_day">纸白</string>
     <string name="theme_sepia">羊皮纸</string>
     <string name="theme_sage">护眼绿</string>
-    <string name="theme_warm_night">夜间深灰</string>
-    <string name="theme_oled_black">纯黑 OLED</string>
+    <string name="theme_warm_night">夜间</string>
+    <string name="theme_oled_black">纯黑</string>
 
     <string name="setting_font_size">字号</string>
     <string name="setting_line_height">行距</string>
@@ -120,20 +126,93 @@
     <string name="settings_offline_title">100% 离线架构</string>
     <string name="settings_offline_desc">素读核心未申请任何网络权限，你的书籍、阅读进度与插件数据完全保存在设备本地。</string>
     <string name="settings_version">版本 %1$s</string>
+    <string name="settings_repo_label">开源仓库</string>
+    <string name="settings_repo_tap_to_copy">点击复制</string>
+    <string name="settings_repo_copied">已复制仓库地址</string>
+    <string name="settings_user_guide_title">使用指南</string>
+    <string name="settings_user_guide_desc">阅读或重新导入《欢迎来到素读》</string>
+    <string name="settings_user_guide_error">无法打开使用指南</string>
 
     <!-- Plugin Manager -->
     <string name="plugins_title">插件管理</string>
-    <string name="plugins_entry_summary">已启用 %1$d / %2$d 个 · 按需开关阅读与漫画扩展</string>
-    <string name="plugins_subtitle">开启或关闭已集成的插件。关闭的插件启动时不会加载，保持核心极简轻快。</string>
-    <string name="plugins_restart_banner">插件开关已更改，重启应用后生效。</string>
+    <string name="plugins_entry_summary">已启用 %1$d / %2$d 个 · 管理内置与外部 .suduplugin 插件</string>
+    <string name="plugins_subtitle">开关内置插件，或直接导入他人发布的 .suduplugin 外部插件包。变更将在重启素读后生效。</string>
+    <string name="plugins_restart_banner">插件状态已变更，重启素读后生效。</string>
     <string name="plugins_restart_now">立即重启</string>
     <string name="plugins_pending_restart_tag">重启生效</string>
     <string name="plugins_configure">设置</string>
-    <string name="plugins_vibecoding_hint">想自己改造素读？在 plugins/ 下新建一个实现 SuDuPlugin 的目录并在 PluginCatalog.kt 注册一行即可，详见仓库内的 AGENTS.md。</string>
+    <string name="plugins_import_action">导入插件</string>
+    <string name="plugins_browse_community">社区插件目录</string>
+    <string name="plugins_browse_failed">未找到可用的系统浏览器</string>
+    <string name="plugins_section_external">外部插件（%1$d）</string>
+    <string name="plugins_section_builtin">内置插件（%1$d）</string>
+    <string name="plugins_external_empty">暂未导入外部插件。点击右上角「导入插件」选择 .suduplugin 文件，或在文件管理器/微信中点击插件包“用素读打开”，无需重编译。</string>
+    <string name="plugins_safe_mode_title">已进入安全模式</string>
+    <string name="plugins_safe_mode_desc">检测到应用连续启动异常，已自动暂停所有外部插件以保证素读可正常打开。请排查、关闭或卸载问题插件后退出安全模式。</string>
+    <string name="plugins_safe_mode_exit">退出并重启</string>
+    <string name="plugins_badge_signed">已签名 · %1$s</string>
+    <string name="plugins_badge_unsigned">未签名</string>
+    <string name="plugins_badge_abi_warning">未经当前版本验证</string>
+    <string name="plugins_badge_incompatible">API 不兼容</string>
+    <string name="plugins_badge_load_failed">加载失败</string>
+    <string name="plugins_badge_safe_mode_skipped">安全模式已暂停</string>
+    <string name="plugins_view_error">查看错误</string>
+    <string name="plugins_error_dialog_title">插件加载错误</string>
+    <string name="plugins_copy_error">复制日志</string>
+    <string name="plugins_error_copied">已复制错误日志</string>
+    <string name="plugins_uninstall">卸载</string>
+    <string name="plugins_uninstall_title">卸载「%1$s」？</string>
+    <string name="plugins_uninstall_desc">该外部插件将被移除，重启素读后彻底停止加载。</string>
+    <string name="plugins_uninstall_clear_data">同时清除该插件保存的本地数据</string>
+    <string name="plugins_uninstalled_snackbar">已卸载 %1$s，重启素读后生效</string>
+    <string name="plugins_inspecting">正在校验插件包…</string>
+    <string name="plugins_import_dialog_title">安装外部插件</string>
+    <string name="plugins_update_dialog_title">更新外部插件</string>
+    <string name="plugins_import_install_btn">安装</string>
+    <string name="plugins_import_update_btn">更新</string>
+    <string name="plugins_import_version_update">版本：%1$s → %2$s</string>
+    <string name="plugins_import_downgrade_warning">注意：该插件包的 versionCode 低于当前已安装版本（版本降级）。</string>
+    <string name="plugins_import_signed_ok">ECDSA 签名校验通过（公钥指纹 %1$s）。后续同 ID 更新将强制校验同一签名防篡改。</string>
+    <string name="plugins_import_unsigned_warning">未签名插件（包 SHA-256：%1$s）。外部插件在素读进程内运行（无网络权限，无法直接联网），但可读写本地书库与插件数据。</string>
+    <string name="plugins_import_trust_unsigned_checkbox">我信任该未签名插件的来源</string>
+    <string name="plugins_import_abi_soft_warning">目标编译环境为 %1$s（当前宿主：%2$s），允许尝试加载并受启动崩溃熔断保护。</string>
+    <string name="plugins_import_assets_info">含 %1$d 个 DEX · %2$d 个内置资产文件</string>
+    <string name="plugins_import_rejected_title">无法导入该插件</string>
+    <string name="plugins_import_installed_snackbar">已安装 %1$s，重启素读后即可生效</string>
+    <string name="plugins_import_failed_snackbar">插件安装失败：%1$s</string>
+    <string name="plugins_ai_card_title">用 AI 定制 .suduplugin 插件</string>
+    <string name="plugins_ai_card_desc">复制下方提示词发给 AI 编程助手，在末尾写上你的想法，AI 可直接基于独立插件模板打包出 .suduplugin 文件，手机端免重编译直接导入。</string>
+    <string name="plugins_ai_prompt_expand">展开全文</string>
+    <string name="plugins_ai_prompt_collapse">收起</string>
+    <string name="plugins_ai_copy_prompt">复制提示词</string>
+    <string name="plugins_ai_copied">已复制</string>
+    <string name="plugins_ai_copied_snackbar">已复制 AI 提示词，发给 AI 并补上你的需求即可</string>
+    <string name="plugins_ai_prompt_template">我正在使用开源纯离线安卓阅读器「素读（SuDu）」，希望你帮我开发一个独立的外部插件，并打包成手机可直接导入的 .suduplugin 文件。\n\n源码仓库：%1$s\n\n请按以下步骤执行：\n1. 从仓库获取源码或使用 plugin-sdk-template/ 模板，先阅读根目录 AGENTS.md 与 plugin-api/ 下的插件契约。\n2. 使用独立包名和插件 ID（不要占用内置插件 ID，也不要引用 com.sudu.reader.core.*）实现 SuDuPlugin；持久化使用 PluginStorage，附带静态文件放入 assets 并通过 PluginContext.openAsset() 读取，保持 100%% 离线。\n3. 补充单元测试，运行 `./gradlew packageSuduPlugin` 打出可导入的 `.suduplugin` 插件包。\n4. 完成后告诉我生成的 `.suduplugin` 路径及使用说明。\n\n我的需求是：【在这里写下你想新增的功能，例如：支持 CBZ 漫画包 / 墨水屏高对比主题 / 正文广告净化 / 番茄钟浮层 / 日漫右翻模式等】</string>
     <string name="plugin_cat_reading_tool">阅读工具</string>
     <string name="plugin_cat_comic_media">漫画看图</string>
     <string name="plugin_cat_reading_mode">阅读模式</string>
     <string name="plugin_cat_book_format">格式扩展</string>
     <string name="plugin_cat_appearance">主题外观</string>
     <string name="plugin_cat_bookshelf">书架工具</string>
+
+    <!-- Built-in Plugins -->
+    <string name="plugin_comic_name">漫画与插图缩放</string>
+    <string name="plugin_comic_summary">针对整页漫画启用页内双指缩放与边缘过拖翻页，并为正文插图提供高清查看灯箱。</string>
+    <string name="plugin_comic_cap_page">漫画页接管</string>
+    <string name="plugin_comic_cap_lightbox">插图灯箱</string>
+
+    <string name="plugin_scroll_name">上下滚动阅读</string>
+    <string name="plugin_scroll_summary">提供连续上下滚动阅读模式，适合长文、技术资料或条漫流畅下滑阅读。</string>
+    <string name="plugin_scroll_cap_mode">阅读模式</string>
+
+    <string name="plugin_bookmarks_name">书签</string>
+    <string name="plugin_bookmarks_summary">在阅读时一键收藏当前段落/页码，支持查看书签列表并快速跳转。</string>
+    <string name="plugin_bookmarks_cap_top">顶栏开关</string>
+    <string name="plugin_bookmarks_cap_bottom">底栏入口</string>
+    <string name="plugin_bookmarks_cap_storage">独立存储</string>
+
+    <string name="plugin_search_name">书内全文搜索</string>
+    <string name="plugin_search_summary">跨章节全文检索关键词并高亮上下文片段，点击结果直达正文位置。</string>
+    <string name="plugin_search_cap_top">顶栏入口</string>
+    <string name="plugin_search_cap_fulltext">全文检索</string>
 </resources>

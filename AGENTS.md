@@ -8,28 +8,34 @@
 ## 1. Directory Map
 
 ```text
+plugin-api/src/main/java/com/sudu/reader/pluginapi/   # STABLE PUBLIC SDK MODULE (read these 7 files first!)
+├── HostAbi.kt                    # Shared ABI version constants (PLUGIN_API_VERSION, COMPOSE_ABI)
+├── SuDuPlugin.kt                 # Root plugin interface + PluginMetadata + PluginContext (+ openAsset/listAssets)
+├── BookModels.kt                 # BookInfo, ChapterMeta, ContentBlock, ReaderPage, BookSource
+├── BookFormatContract.kt         # BookFormatProvider (for adding CBZ, PDF, Markdown, etc.)
+├── ReaderExtensionContract.kt    # ContentTransformer, ReaderViewportPlugin, PaginatedPageInterceptor,
+│                                 # InlineImageOverlayHandler, ReaderAction/Panel/Overlay, ReaderController
+├── BookshelfExtensionContract.kt # BookshelfTopAction, BookshelfBookAction, BookshelfController
+└── PluginStorage.kt              # Scoped key-value persistence (zero Room migrations needed!)
+
 app/src/main/java/com/sudu/reader/
-├── MainActivity.kt               # Thin Compose NavHost shell + VolumeKeyHandler + ACTION_VIEW import
-├── SuDuApplication.kt            # Boots AppContainer -> reads PluginPreferences -> initializes PluginHost
-├── pluginapi/                    # STABLE PUBLIC CONTRACT (read these 6 files first!)
-│   ├── SuDuPlugin.kt             # Root plugin interface + PluginMetadata + PluginContext
-│   ├── BookModels.kt             # BookInfo, ChapterMeta, ContentBlock, ReaderPage, BookSource
-│   ├── BookFormatContract.kt     # BookFormatProvider (for adding CBZ, PDF, Markdown, etc.)
-│   ├── ReaderExtensionContract.kt# ContentTransformer, ReaderViewportPlugin, PaginatedPageInterceptor,
-│   │                             # InlineImageOverlayHandler, ReaderAction/Panel/Overlay, ReaderController
-│   ├── BookshelfExtensionContract.kt # BookshelfTopAction, BookshelfBookAction, BookshelfController
-│   └── PluginStorage.kt          # Scoped key-value persistence (zero Room migrations needed!)
+├── MainActivity.kt               # Thin Compose NavHost shell + VolumeKeyHandler + ACTION_VIEW (.epub/.txt/.suduplugin)
+├── SuDuApplication.kt            # Boots AppContainer -> BootCrashGuard -> ExternalPluginLoader -> PluginHost
 ├── core/                         # MINIMAL BASE HOUSE (avoid modifying unless fixing core bugs)
 │   ├── data/                     # Room DB (books, shelf_groups, plugin_kv), DataStore, BookImporter
 │   ├── engine/                   # Built-in EPUB/TXT providers + NativePaginator
 │   ├── plugin/                   # PluginHost, PluginPreferences, BookFormatRegistry, ReaderThemeRegistry
+│   │   └── external/             # .suduplugin manifest, ECDSA+TOFU verifier, read-only installer,
+│   │                             # CoreBlockingClassLoader, DexClassLoader runtime, BootCrashGuard
 │   └── ui/                       # Bookshelf, Core Paginated Reader, Settings, PluginManagerScreen
-└── plugins/                      # VIBECODING PLAYGROUND (each plugin lives in its own folder)
+└── plugins/                      # BUILT-IN PLUGINS (compiled into :app; reserved IDs)
     ├── PluginCatalog.kt          # Single 1-line-per-plugin registration file
     ├── comic/                    # Reference: PaginatedPageInterceptor + InlineImageOverlayHandler
     ├── verticalscroll/           # Reference: ReaderViewportPlugin (custom reading mode)
     ├── bookmarks/                # Reference: ReaderAction (TOP+BOTTOM) + ReaderPanel + PluginStorage
     └── search/                   # Reference: ReaderAction (TOP) + ReaderPanel + BookSource iteration
+
+plugin-sdk-template/              # STANDALONE .suduplugin TEMPLATE (one-command build & ECDSA signing)
 ```
 
 ---
@@ -91,6 +97,12 @@ object PluginCatalog {
 .\gradlew.bat assembleDebug --offline
 ```
 (Omit `--offline` if you added a new Maven dependency in `gradle/libs.versions.toml`.)
+
+### Alternative: Packaging a Standalone `.suduplugin` (No App Recompile Needed)
+1. Publish `:plugin-api` locally once: `.\gradlew.bat :plugin-api:publishToMavenLocal --offline`
+2. Develop inside `plugin-sdk-template/` (or a copy of it), using `compileOnly` for host Compose/SDK dependencies and `bundleIntoDex` + `implementation` for plugin-only pure-Kotlin libraries.
+3. Run `..\gradlew.bat -p plugin-sdk-template testDebugUnitTest packageSuduPlugin` (optionally generate a signing key with `generatePluginKey` and pass `-PsuduSigningKey=signing/plugin-private.p8`).
+4. Share the generated `.suduplugin` file and import it directly inside **Settings -> Plugins -> Import .suduplugin** (or tap it in Files/WeChat -> Open with SuDu).
 
 ---
 

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head>
+    <meta name="dtb:uid" content="urn:sudu:starter-guide:en:v1"/>
+    <meta name="dtb:depth" content="1"/>
+  </head>
+  <docTitle>
+    <text>Welcome to SuDu</text>
+  </docTitle>
+  <navMap>
+    <navPoint id="np1" playOrder="1">
+      <navLabel><text>Chapter 1 · Hello, Welcome to SuDu</text></navLabel>
+      <content src="text/ch01.xhtml"/>
+    </navPoint>
+    <navPoint id="np2" playOrder="2">
+      <navLabel><text>Chapter 2 · Gestures &amp; Typography</text></navLabel>
+      <content src="text/ch02.xhtml"/>
+    </navPoint>
+    <navPoint id="np3" playOrder="3">
+      <navLabel><text>Chapter 3 · Importing &amp; Organizing Books</text></navLabel>
+      <content src="text/ch03.xhtml"/>
+    </navPoint>
+    <navPoint id="np4" playOrder="4">
+      <navLabel><text>Chapter 4 · Four Built-in Plugins</text></navLabel>
+      <content src="text/ch04.xhtml"/>
+    </navPoint>
+    <navPoint id="np5" playOrder="5">
+      <navLabel><text>Chapter 5 · External Plugins &amp; AI Customization</text></navLabel>
+      <content src="text/ch05.xhtml"/>
+    </navPoint>
+    <navPoint id="np6" playOrder="6">
+      <navLabel><text>Chapter 6 · Start Your Quiet Reading</text></navLabel>
+      <content src="text/ch06.xhtml"/>
+    </navPoint>
+  </navMap>
+</ncx>

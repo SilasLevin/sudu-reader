@@ -75,7 +75,8 @@ private object CoverBitmapCache {
 @Composable
 fun BookCoverArt(
     book: BookEntity,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
 ) {
     var coverBitmap by remember(book.coverPath) { mutableStateOf<Bitmap?>(null) }
 
@@ -84,11 +85,21 @@ fun BookCoverArt(
         coverBitmap = if (path != null) CoverBitmapCache.load(path) else null
     }
 
-    val shape = RoundedCornerShape(topStart = 4.dp, bottomStart = 4.dp, topEnd = 8.dp, bottomEnd = 8.dp)
+    val shape = RoundedCornerShape(
+        topStart = if (compact) 3.dp else 4.dp,
+        bottomStart = if (compact) 3.dp else 4.dp,
+        topEnd = if (compact) 6.dp else 8.dp,
+        bottomEnd = if (compact) 6.dp else 8.dp
+    )
 
     Box(
         modifier = modifier
-            .shadow(elevation = 4.dp, shape = shape, ambientColor = Color(0x33000000), spotColor = Color(0x33000000))
+            .shadow(
+                elevation = if (compact) 2.dp else 4.dp,
+                shape = shape,
+                ambientColor = Color(0x33000000),
+                spotColor = Color(0x33000000)
+            )
             .clip(shape)
     ) {
         val bmp = coverBitmap
@@ -102,7 +113,7 @@ fun BookCoverArt(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(8.dp)
+                    .width(if (compact) 5.dp else 8.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(Color(0x33000000), Color(0x18FFFFFF), Color.Transparent)
@@ -110,31 +121,34 @@ fun BookCoverArt(
                     )
             )
         } else {
-            TypographicPaperCover(book = book)
+            TypographicPaperCover(book = book, compact = compact)
         }
 
-        Surface(
-            color = Color(0xB823201C),
-            shape = RoundedCornerShape(4.dp),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(6.dp)
-        ) {
-            Text(
-                text = book.format,
-                color = Color(0xFFFAF7F2),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.6.sp,
-                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-            )
+        if (!compact) {
+            Surface(
+                color = Color(0xB823201C),
+                shape = RoundedCornerShape(4.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+            ) {
+                Text(
+                    text = book.format,
+                    color = Color(0xFFFAF7F2),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp,
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TypographicPaperCover(book: BookEntity) {
+private fun TypographicPaperCover(book: BookEntity, compact: Boolean = false) {
     val palette = LiteraryCoverPalettes[abs(book.coverSeed) % LiteraryCoverPalettes.size]
+    val spineWidth = if (compact) 5.dp else 10.dp
 
     Box(
         modifier = Modifier
@@ -144,13 +158,13 @@ private fun TypographicPaperCover(book: BookEntity) {
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .width(10.dp)
+                .width(spineWidth)
                 .background(palette.spine)
         )
         Box(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(start = 10.dp)
+                .padding(start = spineWidth)
                 .width(1.dp)
                 .background(Color(0x22000000))
         )
@@ -158,18 +172,27 @@ private fun TypographicPaperCover(book: BookEntity) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 14.dp)
-                .border(0.75.dp, palette.accent.copy(alpha = 0.35f), RoundedCornerShape(2.dp))
-                .padding(8.dp)
+                .padding(
+                    start = if (compact) 9.dp else 18.dp,
+                    end = if (compact) 4.dp else 10.dp,
+                    top = if (compact) 6.dp else 16.dp,
+                    bottom = if (compact) 6.dp else 14.dp
+                )
+                .border(
+                    width = if (compact) 0.5.dp else 0.75.dp,
+                    color = palette.accent.copy(alpha = 0.35f),
+                    shape = RoundedCornerShape(2.dp)
+                )
+                .padding(if (compact) 4.dp else 8.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = if (compact) Arrangement.spacedBy(4.dp) else Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .width(18.dp)
-                        .height(2.dp)
+                        .width(if (compact) 10.dp else 18.dp)
+                        .height(if (compact) 1.5.dp else 2.dp)
                         .background(palette.accent)
                 )
                 Text(
@@ -177,18 +200,20 @@ private fun TypographicPaperCover(book: BookEntity) {
                     color = palette.title,
                     fontFamily = FontFamily.Serif,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    maxLines = 4,
+                    fontSize = if (compact) 8.5.sp else 13.sp,
+                    lineHeight = if (compact) 10.5.sp else 18.sp,
+                    maxLines = if (compact) 4 else 4,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = book.author.ifBlank { "" },
-                    color = palette.title.copy(alpha = 0.65f),
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!compact) {
+                    Text(
+                        text = book.author.ifBlank { "" },
+                        color = palette.title.copy(alpha = 0.65f),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -278,6 +303,7 @@ fun BookListItem(
         ) {
             BookCoverArt(
                 book = book,
+                compact = true,
                 modifier = Modifier
                     .width(56.dp)
                     .aspectRatio(0.70f)
@@ -292,13 +318,32 @@ fun BookListItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = book.author.ifBlank { stringResource(R.string.book_unknown_author) },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = book.author.ifBlank { stringResource(R.string.book_unknown_author) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = book.format,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

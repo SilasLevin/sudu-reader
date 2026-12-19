@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "SuDu"
+include(":plugin-api")
 include(":app")

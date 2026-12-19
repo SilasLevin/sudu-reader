@@ -62,4 +62,29 @@ class TxtChapterParserTest {
         assertEquals(0L, chapters.first().startByteOffset)
         assertEquals(file.length(), chapters.last().endByteOffset)
     }
+
+    @Test
+    fun attachesVolumeHeadersToFollowingChaptersWithoutEmptyRows() {
+        val file = tempFolder.newFile("volumes.txt")
+        val text = buildString {
+            appendLine("卷一 缘起")
+            appendLine("第一章 冥冥之契")
+            appendLine("那艘死里逃生的水手们仍有余悸。")
+            appendLine("第二章 与月同舟")
+            appendLine("海风拂过甲板。")
+            appendLine("卷二 天府纵横")
+            appendLine("第三章 魔道")
+            appendLine("风起云涌。")
+        }
+        file.writeText(text, Charsets.UTF_8)
+
+        val chapters = TxtChapterParser.parseChapters(file, Charsets.UTF_8)
+        assertEquals(3, chapters.size)
+        assertEquals("第一章 冥冥之契", chapters[0].title)
+        assertEquals("卷一 缘起", chapters[0].volumeTitle)
+        assertEquals("第二章 与月同舟", chapters[1].title)
+        assertEquals("卷一 缘起", chapters[1].volumeTitle)
+        assertEquals("第三章 魔道", chapters[2].title)
+        assertEquals("卷二 天府纵横", chapters[2].volumeTitle)
+    }
 }

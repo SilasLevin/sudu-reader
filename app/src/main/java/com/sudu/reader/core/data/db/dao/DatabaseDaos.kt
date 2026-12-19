@@ -24,6 +24,9 @@ interface BookDao {
     @Query("SELECT * FROM books WHERE contentHash = :hash LIMIT 1")
     suspend fun getBookByHash(hash: String): BookEntity?
 
+    @Query("SELECT COUNT(*) FROM books")
+    suspend fun countBooks(): Int
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(book: BookEntity): Long
 
@@ -99,4 +102,7 @@ interface PluginKvDao {
 
     @Query("DELETE FROM plugin_kv WHERE scope = :scope")
     suspend fun clearScopeForAllPlugins(scope: String)
+
+    @Query("DELETE FROM plugin_kv WHERE pluginId = :pluginId")
+    suspend fun clearPlugin(pluginId: String)
 }

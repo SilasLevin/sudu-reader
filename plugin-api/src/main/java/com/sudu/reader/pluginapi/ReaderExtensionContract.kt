@@ -1,9 +1,11 @@
 package com.sudu.reader.pluginapi
 
 import android.graphics.Bitmap
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,8 +21,12 @@ data class ReaderThemePalette(
     val divider: Color,
     val accent: Color,
     val overlaySurface: Color,
-    val isDark: Boolean
-)
+    val isDark: Boolean,
+    @StringRes val displayNameRes: Int? = null
+) {
+    @Composable
+    fun resolveDisplayName(): String = displayNameRes?.let { stringResource(it) } ?: displayName
+}
 
 enum class ReaderFontChoice {
     SANS,
@@ -45,6 +51,14 @@ data class ReaderVisualSettings(
 
 object CoreReadingModes {
     const val PAGINATED: String = "paginated"
+}
+
+/**
+ * Shared target decode dimensions so prefetching and page renderers hit the same cache key.
+ */
+object ReaderImageDefaults {
+    const val COMIC_MAX_WIDTH_PX: Int = 1800
+    const val COMIC_MAX_HEIGHT_PX: Int = 2600
 }
 
 /**
@@ -85,6 +99,8 @@ interface ReaderController {
     fun goToNextPage()
     fun goToPreviousPage()
     fun reportScrollBlockVisible(blockIndex: Int)
+    /** Synchronous in-memory cache lookup so pages can render cached bitmaps on frame 0. */
+    fun getCachedImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? = null
     suspend fun loadImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap?
     fun showToast(message: String)
     fun closeMenu()
@@ -113,8 +129,13 @@ interface ContentTransformer {
 interface ReaderViewportPlugin {
     val modeId: String
     val displayName: String
+    @get:StringRes
+    val displayNameRes: Int? get() = null
     val icon: ImageVector
     val supportsVolumeKeyPageTurn: Boolean get() = false
+
+    @Composable
+    fun resolveDisplayName(): String = displayNameRes?.let { stringResource(it) } ?: displayName
 
     @Composable
     fun RenderViewport(
@@ -126,8 +147,20 @@ interface ReaderViewportPlugin {
 }
 
 /**
+ * Connects a [PaginatedPageInterceptor] to the host paginated viewport's real-time
+ * horizontal drag & page-turn animations (SLIDE / COVER / NONE).
+ */
+interface PaginatedPageTurnHost {
+    fun onHorizontalDragDelta(deltaX: Float)
+    fun onHorizontalDragEnd()
+    fun onHorizontalDragCancel()
+    fun requestAnimatedPageTurn(forward: Boolean)
+}
+
+/**
  * Optionally takes over rendering & gesture handling for matching pages in paginated mode
- * (e.g., ComicViewerPlugin takes over full-image comic pages for pinch-zoom & over-drag paging).
+ * (e.g., ComicViewerPlugin takes over full-image comic pages for pinch-zoom & over-drag paging)
+ * while still participating in the host's unified page-turn slide/cover animations.
  */
 interface PaginatedPageInterceptor {
     val priority: Int get() = 100
@@ -142,6 +175,8 @@ interface PaginatedPageInterceptor {
         horizontalMargin: Dp,
         footerHeight: Dp,
         controller: ReaderController,
+        pageTurnHost: PaginatedPageTurnHost,
+        isActivePage: Boolean,
         onToggleMenu: () -> Unit
     )
 }

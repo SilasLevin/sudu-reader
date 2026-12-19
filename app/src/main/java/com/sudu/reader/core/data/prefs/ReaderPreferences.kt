@@ -13,6 +13,7 @@ import com.sudu.reader.pluginapi.CoreReadingModes
 import com.sudu.reader.pluginapi.ReaderFontChoice
 import com.sudu.reader.pluginapi.ReaderVisualSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.readerDataStore: DataStore<Preferences> by preferencesDataStore(name = "sudu_reader_prefs")
@@ -77,6 +78,7 @@ class ReaderPreferences(private val context: Context) {
         val CUSTOM_BRIGHTNESS = floatPreferencesKey("custom_brightness")
         val BOOKSHELF_SORT = stringPreferencesKey("bookshelf_sort")
         val BOOKSHELF_VIEW_MODE = stringPreferencesKey("bookshelf_view_mode")
+        val STARTER_BOOK_SEEDED = booleanPreferencesKey("starter_book_seeded")
     }
 
     val settingsFlow: Flow<ReaderSettings> = context.readerDataStore.data.map { prefs ->
@@ -118,6 +120,11 @@ class ReaderPreferences(private val context: Context) {
     suspend fun updateCustomBrightness(value: Float) = edit { it[Keys.CUSTOM_BRIGHTNESS] = value.coerceIn(0.05f, 1.0f) }
     suspend fun updateBookshelfSort(sort: BookshelfSort) = edit { it[Keys.BOOKSHELF_SORT] = sort.name }
     suspend fun updateBookshelfViewMode(mode: BookshelfViewMode) = edit { it[Keys.BOOKSHELF_VIEW_MODE] = mode.name }
+
+    suspend fun isStarterBookSeeded(): Boolean =
+        context.readerDataStore.data.map { it[Keys.STARTER_BOOK_SEEDED] ?: false }.first()
+
+    suspend fun markStarterBookSeeded() = edit { it[Keys.STARTER_BOOK_SEEDED] = true }
 
     private suspend fun edit(block: (MutablePreferences) -> Unit) {
         context.readerDataStore.edit(block)

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="bookid">urn:sudu:starter-guide:en:v1</dc:identifier>
+    <dc:title>Welcome to SuDu</dc:title>
+    <dc:creator>SuDu</dc:creator>
+    <dc:language>en</dc:language>
+    <dc:description>A hands-on starter guide to SuDu, the pure offline modular reader: gestures, typography, library management, built-in plugins, external .suduplugin packages, and AI customization.</dc:description>
+    <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
+    <meta name="cover" content="cover-img"/>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="cover-img" href="images/cover.png" media-type="image/png" properties="cover-image"/>
+    <item id="img-gestures" href="images/gestures.png" media-type="image/png"/>
+    <item id="img-architecture" href="images/architecture.png" media-type="image/png"/>
+    <item id="ch01" href="text/ch01.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch02" href="text/ch02.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch03" href="text/ch03.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch04" href="text/ch04.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch05" href="text/ch05.xhtml" media-type="application/xhtml+xml"/>
+    <item id="ch06" href="text/ch06.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="ch01"/>
+    <itemref idref="ch02"/>
+    <itemref idref="ch03"/>
+    <itemref idref="ch04"/>
+    <itemref idref="ch05"/>
+    <itemref idref="ch06"/>
+  </spine>
+</package>

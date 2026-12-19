@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-CN">
+<head>
+  <title>第五章 外部插件与 AI 自由改造</title>
+</head>
+<body>
+  <h1>第五章 外部插件与 AI 自由改造</h1>
+
+  <p>内置的四枚插件只是起点。素读最特别的地方，在于它把整套扩展电路都开放给了你——<strong>不需要重新编译整个 App</strong>，就能安装或亲手定制全新的功能。</p>
+
+  <img src="../images/architecture.png" alt="素读模块化架构示意：核心底座、plugin-api 标准电路与内置/外部插件"/>
+
+  <h2>免重编译导入 .suduplugin 外部插件</h2>
+  <p>外部插件以独立的 <strong>.suduplugin</strong> 文件分发，可无缝接入书籍格式（如 CBZ 漫画包、PDF、Markdown）、正文内容管道（如繁简转换、广告净化）、全新阅读模式、主题配色、悬浮工具条或书架菜单。安装方式与导书一样简单：</p>
+  <ul>
+    <li>打开<strong>设置 → 插件管理</strong>，点击右上角<strong>社区插件目录</strong>图标浏览并下载社区分享的插件；</li>
+    <li>点击右上角<strong>导入插件</strong>选择本地 <em>.suduplugin</em> 文件；</li>
+    <li>或者在文件管理器、微信等应用中直接点击插件包，选择「用素读打开」。</li>
+  </ul>
+
+  <h2>离线安全与崩溃保护</h2>
+  <p>在安装和运行外部插件时，素读内置了多重防线：支持 <strong>ECDSA 签名与公钥指纹校验</strong>（同 ID 后续更新强制校验同一签名防篡改）、未签名包明确风险提示、核心内部类加载隔离，以及<strong>启动崩溃熔断安全模式</strong>——万一某个外部插件导致连续启动异常，素读会自动暂停所有外部插件，保证你永远能正常打开书架并卸载问题插件。</p>
+
+  <h2>用 AI 助手为你定制专属插件</h2>
+  <p>即使你平时不写安卓代码，也可以借助 AI 编程助手快速造出自己想要的小功能。打开<strong>设置 → 插件管理</strong>，页面内置了<strong>「用 AI 定制 .suduplugin 插件」</strong>卡片：</p>
+  <ul>
+    <li>点击<strong>复制提示词</strong>，把写好架构边界与打包步骤的完整提示词粘贴给你的 AI 编程工具；</li>
+    <li>在末尾补上一句你的想法——例如<em>「支持 CBZ 漫画包」</em>、<em>「加一个墨水屏纯黑白高对比主题」</em>、<em>「离线语音听书浮层」</em>或<em>「番茄钟阅读计时」</em>；</li>
+    <li>待 AI 生成 <em>.suduplugin</em> 文件后传到手机直接导入并重启，你的专属功能就上线了。</li>
+  </ul>
+
+  <blockquote>提示：如果你需要获取素读的开源仓库地址，随时可以前往「设置 → 纯离线与隐私」卡片中一键点击复制。</blockquote>
+</body>
+</html>

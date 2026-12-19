@@ -61,14 +61,26 @@ fun ReaderPageSurface(
     footerHeight: Dp,
     palette: ReaderThemePalette,
     loadImage: suspend (entryPath: String, maxW: Int, maxH: Int) -> Bitmap?,
+    getCachedImage: (entryPath: String, maxW: Int, maxH: Int) -> Bitmap? = { _, _, _ -> null },
     modifier: Modifier = Modifier
 ) {
-    val imageBitmaps = remember(page.chapterIndex, page.pageIndexInChapter) {
-        mutableStateMapOf<String, Bitmap>()
-    }
-
     val imageSlices = remember(page) {
         page.elements.filterIsInstance<PageElement.ImageSlice>()
+    }
+
+    val imageBitmaps = remember(page.chapterIndex, page.pageIndexInChapter) {
+        mutableStateMapOf<String, Bitmap>().apply {
+            for (slice in imageSlices) {
+                val cached = getCachedImage(
+                    slice.entryPath,
+                    (slice.widthPx * 1.6f).toInt().coerceAtLeast(320),
+                    (slice.heightPx * 1.6f).toInt().coerceAtLeast(320)
+                )
+                if (cached != null && !cached.isRecycled) {
+                    this[slice.entryPath] = cached
+                }
+            }
+        }
     }
 
     LaunchedEffect(page, imageSlices) {

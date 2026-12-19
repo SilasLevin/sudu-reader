@@ -83,7 +83,30 @@ class EpubParserTest {
         assertEquals("OEBPS/images/cover.jpg", info.coverEntryPath)
         assertEquals(2, info.chapters.size)
         assertEquals("序曲：清晨", info.chapters[0].title)
+        assertTrue(info.chapters[0].estimatedCharCount > 0)
         assertEquals("漫画插页", info.chapters[1].title)
+        assertEquals(0, info.chapters[1].estimatedCharCount)
+    }
+
+    @Test
+    fun parsesNestedVolumesFromNavAndNcx() {
+        val navEpub = createNestedNavEpub(tempFolder.newFile("nested_nav.epub"))
+        val navInfo = EpubPackageParser.parse(navEpub)
+        assertEquals(3, navInfo.chapters.size)
+        assertEquals("第一章 初见", navInfo.chapters[0].title)
+        assertEquals("卷一 缘起", navInfo.chapters[0].volumeTitle)
+        assertEquals("第二章 启程", navInfo.chapters[1].title)
+        assertEquals("卷一 缘起", navInfo.chapters[1].volumeTitle)
+        assertEquals("第三章 破晓", navInfo.chapters[2].title)
+        assertEquals("卷二 天府纵横", navInfo.chapters[2].volumeTitle)
+
+        val ncxEpub = createNestedNcxEpub(tempFolder.newFile("nested_ncx.epub"))
+        val ncxInfo = EpubPackageParser.parse(ncxEpub)
+        assertEquals(2, ncxInfo.chapters.size)
+        assertEquals("Chapter 1", ncxInfo.chapters[0].title)
+        assertEquals("Part I", ncxInfo.chapters[0].volumeTitle)
+        assertEquals("Chapter 2", ncxInfo.chapters[1].title)
+        assertEquals("Part II", ncxInfo.chapters[1].volumeTitle)
     }
 
     private fun createSyntheticEpub(target: File): File {
@@ -144,6 +167,115 @@ class EpubParserTest {
                 "OEBPS/text/comic.xhtml",
                 "<html><body><svg><image xlink:href=\"../images/cover.jpg\"/></svg></body></html>".toByteArray()
             )
+        }
+        return target
+    }
+
+    private fun createNestedNavEpub(target: File): File {
+        ZipOutputStream(FileOutputStream(target)).use { zos ->
+            fun put(path: String, content: String) {
+                zos.putNextEntry(ZipEntry(path))
+                zos.write(content.toByteArray())
+                zos.closeEntry()
+            }
+            put("mimetype", "application/epub+zip")
+            put(
+                "META-INF/container.xml",
+                """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>""".trimIndent()
+            )
+            put(
+                "OEBPS/content.opf",
+                """<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>千秋契</dc:title></metadata>
+                  <manifest>
+                    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+                    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="c3" href="c3.xhtml" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine><itemref idref="c1"/><itemref idref="c2"/><itemref idref="c3"/></spine>
+                </package>""".trimIndent()
+            )
+            put(
+                "OEBPS/nav.xhtml",
+                """<html xmlns="http://www.w3.org/1999/xhtml"><body>
+                  <nav epub:type="toc"><ol>
+                    <li>
+                      <a href="c1.xhtml">卷一 缘起</a>
+                      <ol>
+                        <li><a href="c1.xhtml">第一章 初见</a></li>
+                        <li><a href="c2.xhtml">第二章 启程</a></li>
+                      </ol>
+                    </li>
+                    <li>
+                      <span>卷二 天府纵横</span>
+                      <ol>
+                        <li><a href="c3.xhtml">第三章 破晓</a></li>
+                      </ol>
+                    </li>
+                  </ol></nav>
+                </body></html>""".trimIndent()
+            )
+            put("OEBPS/c1.xhtml", "<html><body><p>正文一</p></body></html>")
+            put("OEBPS/c2.xhtml", "<html><body><p>正文二</p></body></html>")
+            put("OEBPS/c3.xhtml", "<html><body><p>正文三</p></body></html>")
+        }
+        return target
+    }
+
+    private fun createNestedNcxEpub(target: File): File {
+        ZipOutputStream(FileOutputStream(target)).use { zos ->
+            fun put(path: String, content: String) {
+                zos.putNextEntry(ZipEntry(path))
+                zos.write(content.toByteArray())
+                zos.closeEntry()
+            }
+            put("mimetype", "application/epub+zip")
+            put(
+                "META-INF/container.xml",
+                """<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+                  <rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+                </container>""".trimIndent()
+            )
+            put(
+                "content.opf",
+                """<package xmlns="http://www.idpf.org/2007/opf" version="2.0">
+                  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Book</dc:title></metadata>
+                  <manifest>
+                    <item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/>
+                    <item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+                    <item id="c2" href="c2.xhtml" media-type="application/xhtml+xml"/>
+                  </manifest>
+                  <spine toc="ncx"><itemref idref="c1"/><itemref idref="c2"/></spine>
+                </package>""".trimIndent()
+            )
+            put(
+                "toc.ncx",
+                """<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+                  <navMap>
+                    <navPoint id="p1">
+                      <navLabel><text>Part I</text></navLabel>
+                      <content src="c1.xhtml"/>
+                      <navPoint id="ch1">
+                        <navLabel><text>Chapter 1</text></navLabel>
+                        <content src="c1.xhtml"/>
+                      </navPoint>
+                    </navPoint>
+                    <navPoint id="p2">
+                      <navLabel><text>Part II</text></navLabel>
+                      <content src="c2.xhtml"/>
+                      <navPoint id="ch2">
+                        <navLabel><text>Chapter 2</text></navLabel>
+                        <content src="c2.xhtml"/>
+                      </navPoint>
+                    </navPoint>
+                  </navMap>
+                </ncx>""".trimIndent()
+            )
+            put("c1.xhtml", "<html><body><p>Hello one</p></body></html>")
+            put("c2.xhtml", "<html><body><p>Hello two</p></body></html>")
         }
         return target
     }

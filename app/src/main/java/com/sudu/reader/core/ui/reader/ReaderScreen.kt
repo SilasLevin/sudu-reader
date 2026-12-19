@@ -29,6 +29,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,9 +50,10 @@ import com.sudu.reader.core.engine.pagination.PaginationConfig
 import com.sudu.reader.core.plugin.PluginHost
 import com.sudu.reader.core.ui.reader.panels.BrightnessSheet
 import com.sudu.reader.core.ui.reader.panels.ReaderOverlayChrome
-import com.sudu.reader.core.ui.reader.panels.TocSheet
+import com.sudu.reader.core.ui.reader.panels.TocOverlay
 import com.sudu.reader.core.ui.reader.panels.TypographySheet
 import com.sudu.reader.core.ui.reader.viewport.PaginatedReaderView
+import com.sudu.reader.core.ui.theme.LocalIsAppDarkTheme
 import com.sudu.reader.pluginapi.BookSource
 import com.sudu.reader.pluginapi.CoreReadingModes
 import com.sudu.reader.pluginapi.ReaderController
@@ -99,6 +101,8 @@ fun ReaderScreen(
             override fun goToNextPage() = viewModel.goToNextPage()
             override fun goToPreviousPage() = viewModel.goToPreviousPage()
             override fun reportScrollBlockVisible(blockIndex: Int) = viewModel.reportScrollBlockVisible(blockIndex)
+            override fun getCachedImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? =
+                viewModel.getCachedImage(entryPath, maxWidthPx, maxHeightPx)
             override suspend fun loadImage(entryPath: String, maxWidthPx: Int, maxHeightPx: Int): Bitmap? =
                 viewModel.loadImage(entryPath, maxWidthPx, maxHeightPx)
             override fun showToast(message: String) = viewModel.showToast(message)
@@ -169,7 +173,7 @@ fun ReaderScreen(
 
     // Immersive full-screen bars + keep screen on + independent brightness
     DisposableEffect(
-        activity, menuVisible, palette.isDark,
+        activity, menuVisible, showTocSheet, palette.isDark,
         settings.keepScreenOn, settings.followSystemBrightness, settings.customBrightness
     ) {
         val window = activity?.window
@@ -178,7 +182,7 @@ fun ReaderScreen(
             insetsController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             insetsController.isAppearanceLightStatusBars = !palette.isDark
             insetsController.isAppearanceLightNavigationBars = !palette.isDark
-            if (menuVisible) {
+            if (menuVisible || showTocSheet) {
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
             } else {
                 insetsController.hide(WindowInsetsCompat.Type.systemBars())
@@ -201,12 +205,16 @@ fun ReaderScreen(
         onDispose {}
     }
 
-    // Restore window chrome on leaving ReaderScreen
+    // Restore window chrome & system bar icon contrast on leaving ReaderScreen
+    val isAppDarkTheme = LocalIsAppDarkTheme.current
+    val latestIsAppDarkTheme by rememberUpdatedState(isAppDarkTheme)
     DisposableEffect(activity) {
         onDispose {
             val window = activity?.window ?: return@onDispose
-            WindowCompat.getInsetsController(window, window.decorView)
-                .show(WindowInsetsCompat.Type.systemBars())
+            val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+            insetsController.show(WindowInsetsCompat.Type.systemBars())
+            insetsController.isAppearanceLightStatusBars = !latestIsAppDarkTheme
+            insetsController.isAppearanceLightNavigationBars = !latestIsAppDarkTheme
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             val lp = window.attributes
             lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -357,6 +365,7 @@ fun ReaderScreen(
                             pluginHost = pluginHost,
                             controller = controller,
                             loadImage = viewModel::loadImage,
+                            getCachedImage = viewModel::getCachedImage,
                             onNextPage = {
                                 menuVisible = false
                                 viewModel.goToNextPage()
@@ -438,6 +447,17 @@ fun ReaderScreen(
             )
         }
 
+        // Full-screen reader-themed TOC overlay with interactive right-swipe back to reading page
+        TocOverlay(
+            visible = showTocSheet,
+            bookTitle = session.book?.title.orEmpty(),
+            chapters = session.chapters,
+            currentChapterIndex = session.currentChapterIndex,
+            palette = palette,
+            onSelectChapter = viewModel::jumpToChapter,
+            onDismiss = { showTocSheet = false }
+        )
+
         // Plugin-provided inline image lightbox (e.g., ComicViewerPlugin)
         val imageOverlayHandler = pluginHost.inlineImageOverlayHandler
         val currentLightbox = lightboxImage
@@ -451,18 +471,11 @@ fun ReaderScreen(
         }
     }
 
-    if (showTocSheet) {
-        TocSheet(
-            chapters = session.chapters,
-            currentChapterIndex = session.currentChapterIndex,
-            onSelectChapter = viewModel::jumpToChapter,
-            onDismiss = { showTocSheet = false }
-        )
-    }
-
     if (showTypographySheet) {
         TypographySheet(
             settings = settings,
+            activeThemeId = palette.id,
+            activeReadingModeId = effectiveModeId,
             availableThemes = pluginHost.themeRegistry.allThemes,
             extraViewports = pluginHost.readerViewports,
             onDismiss = { showTypographySheet = false },

@@ -1,0 +1,5 @@
+# Lines starting with '#' are comments.
+# Paragraphs containing any phrase below are removed when Cleanup is enabled.
+求月票
+求推荐票
+本书首发

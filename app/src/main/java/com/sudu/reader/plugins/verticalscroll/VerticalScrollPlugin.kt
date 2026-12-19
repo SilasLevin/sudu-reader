@@ -1,6 +1,7 @@
 package com.sudu.reader.plugins.verticalscroll
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,9 +9,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,19 +77,23 @@ class VerticalScrollPlugin : SuDuPlugin {
 
     override val metadata = PluginMetadata(
         id = "vertical-scroll",
-        name = "上下滚动阅读",
-        summary = "提供连续上下滚动阅读模式，适合长文、技术资料或条漫流畅下滑阅读。",
+        name = "Vertical Scroll Mode",
+        summary = "Continuous vertical scrolling mode for long articles, technical books, or webtoons.",
         version = "1.0.0",
         author = "SuDu",
         category = PluginCategory.READING_MODE,
         enabledByDefault = true,
-        capabilities = listOf("阅读模式")
+        capabilities = listOf("Reading Mode"),
+        nameRes = R.string.plugin_scroll_name,
+        summaryRes = R.string.plugin_scroll_summary,
+        capabilityResIds = listOf(R.string.plugin_scroll_cap_mode)
     )
 
     override fun readerViewports(): List<ReaderViewportPlugin> = listOf(
         object : ReaderViewportPlugin {
             override val modeId: String = MODE_ID
-            override val displayName: String = "上下滚动"
+            override val displayName: String = "Vertical Scroll"
+            override val displayNameRes: Int = R.string.mode_scroll
             override val icon: ImageVector = Icons.Rounded.SwapVert
             override val supportsVolumeKeyPageTurn: Boolean = false
 
@@ -222,11 +229,16 @@ private fun VerticalScrollViewport(
                     }
 
                     is ContentBlock.Quote -> {
-                        Row(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min)
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .width(3.dp)
-                                    .height(24.dp)
+                                    .fillMaxHeight()
+                                    .padding(vertical = 2.dp)
                                     .background(palette.accent.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                             )
                             Spacer(modifier = Modifier.width(12.dp))
@@ -263,6 +275,8 @@ private fun VerticalScrollViewport(
             }
 
             item {
+                val prevEnabled = chapterIndex > 0
+                val nextEnabled = chapterIndex + 1 < totalChapters
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -270,20 +284,34 @@ private fun VerticalScrollViewport(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     OutlinedButton(
-                        onClick = { if (chapterIndex > 0) controller.jumpToChapter(chapterIndex - 1) },
-                        enabled = chapterIndex > 0,
+                        onClick = { if (prevEnabled) controller.jumpToChapter(chapterIndex - 1) },
+                        enabled = prevEnabled,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (prevEnabled) palette.divider else palette.divider.copy(alpha = 0.4f)
+                        ),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text(stringResource(R.string.reader_prev_chapter), color = palette.text)
+                        Text(
+                            text = stringResource(R.string.reader_prev_chapter),
+                            color = if (prevEnabled) palette.text else palette.secondaryText.copy(alpha = 0.42f)
+                        )
                     }
                     OutlinedButton(
-                        onClick = { if (chapterIndex + 1 < totalChapters) controller.jumpToChapter(chapterIndex + 1) },
-                        enabled = chapterIndex + 1 < totalChapters,
+                        onClick = { if (nextEnabled) controller.jumpToChapter(chapterIndex + 1) },
+                        enabled = nextEnabled,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (nextEnabled) palette.divider else palette.divider.copy(alpha = 0.4f)
+                        ),
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(10.dp)
                     ) {
-                        Text(stringResource(R.string.reader_next_chapter), color = palette.text)
+                        Text(
+                            text = stringResource(R.string.reader_next_chapter),
+                            color = if (nextEnabled) palette.text else palette.secondaryText.copy(alpha = 0.42f)
+                        )
                     }
                 }
             }

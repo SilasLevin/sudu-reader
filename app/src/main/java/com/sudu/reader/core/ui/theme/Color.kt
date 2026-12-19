@@ -1,6 +1,7 @@
 package com.sudu.reader.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.sudu.reader.R
 import com.sudu.reader.pluginapi.ReaderThemePalette
 
 // Warm Minimalist Paper-Inspired App Palette (Light)
@@ -53,7 +54,8 @@ val LiteraryCoverPalettes = listOf(
 object CoreReaderThemes {
     val PaperDay = ReaderThemePalette(
         id = "paper_day",
-        displayName = "纸白",
+        displayName = "Paper",
+        displayNameRes = R.string.theme_paper_day,
         background = Color(0xFFFAF7F0),
         text = Color(0xFF26231F),
         secondaryText = Color(0xFF7B7368),
@@ -65,7 +67,8 @@ object CoreReaderThemes {
 
     val Sepia = ReaderThemePalette(
         id = "sepia",
-        displayName = "羊皮纸",
+        displayName = "Sepia",
+        displayNameRes = R.string.theme_sepia,
         background = Color(0xFFF2E8D5),
         text = Color(0xFF3A2F23),
         secondaryText = Color(0xFF7D6D5B),
@@ -77,7 +80,8 @@ object CoreReaderThemes {
 
     val Sage = ReaderThemePalette(
         id = "sage",
-        displayName = "护眼绿",
+        displayName = "Sage",
+        displayNameRes = R.string.theme_sage,
         background = Color(0xFFE3EDDF),
         text = Color(0xFF243326),
         secondaryText = Color(0xFF5D7260),
@@ -89,7 +93,8 @@ object CoreReaderThemes {
 
     val WarmNight = ReaderThemePalette(
         id = "warm_night",
-        displayName = "夜间",
+        displayName = "Night",
+        displayNameRes = R.string.theme_warm_night,
         background = Color(0xFF1E1D1B),
         text = Color(0xFFC8C2B8),
         secondaryText = Color(0xFF827C74),
@@ -101,7 +106,8 @@ object CoreReaderThemes {
 
     val OledBlack = ReaderThemePalette(
         id = "oled_black",
-        displayName = "纯黑",
+        displayName = "OLED",
+        displayNameRes = R.string.theme_oled_black,
         background = Color(0xFF000000),
         text = Color(0xFFB5B0A8),
         secondaryText = Color(0xFF6B6761),

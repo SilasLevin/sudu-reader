@@ -22,8 +22,10 @@ class EpubBookSource(
 
     private val zipLock = Any()
 
-    // In-memory LRU cache capped at 24 MB for crisp comic & illustration rendering without OOM
-    private val bitmapCache = object : LruCache<String, Bitmap>(24 * 1024) {
+    // Dynamic in-memory LRU cache (32..96 MB) so prev + current + next comic pages stay warm without eviction
+    private val bitmapCache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024L / 6L).toInt().coerceIn(32 * 1024, 96 * 1024)
+    ) {
         override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
     }
 
@@ -59,35 +61,49 @@ class EpubBookSource(
             }
         }
 
+    override fun getCachedImageBitmap(
+        entryPath: String,
+        maxWidthPx: Int,
+        maxHeightPx: Int
+    ): Bitmap? {
+        val targetW = maxWidthPx.coerceAtLeast(128)
+        val targetH = maxHeightPx.coerceAtLeast(128)
+        val cacheKey = "$entryPath@${targetW}x${targetH}"
+        return bitmapCache.get(cacheKey)?.takeIf { !it.isRecycled }
+    }
+
     override suspend fun loadImageBitmap(
         entryPath: String,
         maxWidthPx: Int,
         maxHeightPx: Int
-    ): Bitmap? = withContext(Dispatchers.IO) {
-        val targetW = maxWidthPx.coerceAtLeast(128)
-        val targetH = maxHeightPx.coerceAtLeast(128)
-        val cacheKey = "$entryPath@${targetW}x${targetH}"
-        bitmapCache.get(cacheKey)?.let { if (!it.isRecycled) return@withContext it }
+    ): Bitmap? {
+        getCachedImageBitmap(entryPath, maxWidthPx, maxHeightPx)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val targetW = maxWidthPx.coerceAtLeast(128)
+            val targetH = maxHeightPx.coerceAtLeast(128)
+            val cacheKey = "$entryPath@${targetW}x${targetH}"
+            bitmapCache.get(cacheKey)?.let { if (!it.isRecycled) return@withContext it }
 
-        val bytes = readEntryBytes(entryPath) ?: return@withContext null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+            val bytes = readEntryBytes(entryPath) ?: return@withContext null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
-        synchronized(dimensionCache) {
-            dimensionCache[entryPath] = bounds.outWidth to bounds.outHeight
+            synchronized(dimensionCache) {
+                dimensionCache[entryPath] = bounds.outWidth to bounds.outHeight
+            }
+
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetW, targetH)
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val bitmap = runCatching {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+            }.getOrNull() ?: return@withContext null
+
+            bitmapCache.put(cacheKey, bitmap)
+            bitmap
         }
-
-        val decodeOpts = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, targetW, targetH)
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val bitmap = runCatching {
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-        }.getOrNull() ?: return@withContext null
-
-        bitmapCache.put(cacheKey, bitmap)
-        bitmap
     }
 
     private fun readEntryText(path: String): String? {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -117,13 +118,20 @@ class BookmarksPlugin : SuDuPlugin {
 
     override val metadata = PluginMetadata(
         id = "bookmarks",
-        name = "书签",
-        summary = "在阅读时一键收藏当前段落/页码，支持查看书签列表并快速跳转。",
+        name = "Bookmarks",
+        summary = "Save and manage reading spots with one tap, and jump back anytime.",
         version = "1.0.0",
         author = "SuDu",
         category = PluginCategory.READING_TOOL,
         enabledByDefault = true,
-        capabilities = listOf("顶栏开关", "底栏入口", "独立存储")
+        capabilities = listOf("Top Bar Toggle", "Bottom Bar Entry", "Scoped Storage"),
+        nameRes = R.string.plugin_bookmarks_name,
+        summaryRes = R.string.plugin_bookmarks_summary,
+        capabilityResIds = listOf(
+            R.string.plugin_bookmarks_cap_top,
+            R.string.plugin_bookmarks_cap_bottom,
+            R.string.plugin_bookmarks_cap_storage
+        )
     )
 
     private lateinit var pluginContext: PluginContext
@@ -154,6 +162,7 @@ class BookmarksPlugin : SuDuPlugin {
                 }
                 val addedMsg = stringResource(R.string.reader_bookmark_added)
                 val removedMsg = stringResource(R.string.reader_bookmark_removed)
+                val imagePlaceholder = stringResource(R.string.reader_bookmark_image_placeholder)
 
                 IconButton(
                     onClick = {
@@ -172,7 +181,7 @@ class BookmarksPlugin : SuDuPlugin {
                                     chapterTitle = state.currentChapterTitle,
                                     blockIndex = state.anchorPosition.blockIndex,
                                     charOffset = state.anchorPosition.charOffset,
-                                    snippet = extractCurrentSnippet(state),
+                                    snippet = extractCurrentSnippet(state, imagePlaceholder),
                                     progress = state.overallProgress,
                                     createdAt = now
                                 )
@@ -236,7 +245,10 @@ class BookmarksPlugin : SuDuPlugin {
                     else observeBookmarks(pluginContext.storage, bookId)
                 }.collectAsState(initial = emptyList())
 
-                ModalBottomSheet(onDismissRequest = onDismiss) {
+                ModalBottomSheet(
+                    onDismissRequest = onDismiss,
+                    modifier = Modifier.statusBarsPadding()
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -370,7 +382,7 @@ class BookmarksPlugin : SuDuPlugin {
             }
         }
 
-        private fun extractCurrentSnippet(state: ReaderSessionState): String {
+        private fun extractCurrentSnippet(state: ReaderSessionState, imagePlaceholder: String): String {
             val page = state.currentPage
             if (page != null) {
                 val textSlice = page.elements.filterIsInstance<PageElement.TextSlice>()
@@ -378,14 +390,14 @@ class BookmarksPlugin : SuDuPlugin {
                 if (textSlice != null) {
                     return textSlice.text.replace('\n', ' ').trim().take(72)
                 }
-                if (page.isFullImagePage) return "[图片]"
+                if (page.isFullImagePage) return imagePlaceholder
             }
             val block = state.currentChapterBlocks.getOrNull(state.anchorPosition.blockIndex)
             return when (block) {
                 is ContentBlock.Heading -> block.text.take(72)
                 is ContentBlock.Paragraph -> block.text.take(72)
                 is ContentBlock.Quote -> block.text.take(72)
-                is ContentBlock.Image -> "[图片]"
+                is ContentBlock.Image -> imagePlaceholder
                 else -> state.currentChapterTitle
             }
         }
