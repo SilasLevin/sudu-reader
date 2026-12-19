@@ -103,6 +103,14 @@
 
 ---
 
+## 问题反馈与交流
+
+- **Bug 反馈与功能建议**：前往 [GitHub Issues](https://github.com/SilasLevin/sudu-reader/issues/new/choose) 选择对应表单提交（如遇外部插件加载报错，可在 App 内 **设置 → 插件管理 → 查看错误 → 复制日志** 后粘贴到表单中）。
+- **社区插件广场**：浏览或发布 `.suduplugin` 插件请前往 [Discussions · Plugins](https://github.com/SilasLevin/sudu-reader/discussions/categories/plugins)。
+- **使用答疑与讨论**：前往 [GitHub Discussions](https://github.com/SilasLevin/sudu-reader/discussions) 交流使用技巧与 AI 改造经验。
+
+---
+
 ## 隐私与离线承诺
 
 素读核心在 `AndroidManifest.xml` 中**不声明任何网络权限（无 `INTERNET`）**，所有书籍、阅读进度、书签与外部插件数据均 100% 保存在你的设备本地。若你希望自行二次开发联网功能（如 AI 伴读、WebDAV 同步、在线书源），可按需在 `AndroidManifest.xml` 中自行补充权限。

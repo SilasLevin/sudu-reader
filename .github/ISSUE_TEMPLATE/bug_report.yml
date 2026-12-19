@@ -1,0 +1,55 @@
+name: "🐛 Bug 反馈 / Bug Report"
+description: "报告素读核心功能异常、闪退或排版渲染问题"
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢帮助改进 **素读（SuDu）**！
+
+        > 若问题仅在安装某个第三方 `.suduplugin` 后出现，请先前往 **设置 → 插件管理**（或启动崩溃安全模式）停用/卸载该插件排查，并反馈给对应插件作者的仓库。
+
+  - type: input
+    id: app_version
+    attributes:
+      label: 素读版本 / App Version
+      description: 可在「设置 → 纯离线与隐私」卡片中查看
+      placeholder: 例如：v1.0.0-debug
+    validations:
+      required: true
+
+  - type: input
+    id: device_info
+    attributes:
+      label: 设备型号与安卓版本 / Device & Android Version
+      placeholder: 例如：Xiaomi 14 / Android 15
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 问题现象与复现步骤 / Description & Steps to Reproduce
+      placeholder: |
+        1. 打开某本 EPUB / TXT（或执行某项操作）
+        2. 出现什么异常（预期是什么）
+        3. 是否每次都能复现
+    validations:
+      required: true
+
+  - type: input
+    id: external_plugins
+    attributes:
+      label: 已安装的外部插件 / Installed External Plugins
+      placeholder: 无，或列出插件名称 / ID
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 报错日志或截图 / Logs or Screenshots
+      description: 若是插件加载失败，可在「插件管理 → 查看错误 → 复制日志」后粘贴到此处；也可以直接拖拽截图
+    validations:
+      required: false

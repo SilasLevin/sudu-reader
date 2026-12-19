@@ -132,6 +132,8 @@
     <string name="settings_user_guide_title">使用指南</string>
     <string name="settings_user_guide_desc">阅读或重新导入《欢迎来到素读》</string>
     <string name="settings_user_guide_error">无法打开使用指南</string>
+    <string name="settings_feedback_title">反馈问题与建议</string>
+    <string name="settings_feedback_desc">前往 GitHub Issues 提交 Bug 或改进建议</string>
 
     <!-- Plugin Manager -->
     <string name="plugins_title">插件管理</string>

@@ -109,6 +109,11 @@ android {
             "PLUGIN_DIRECTORY_URL",
             "\"https://github.com/SilasLevin/sudu-reader/discussions/categories/plugins\""
         )
+        buildConfigField(
+            "String",
+            "ISSUE_REPORT_URL",
+            "\"https://github.com/SilasLevin/sudu-reader/issues/new/choose\""
+        )
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

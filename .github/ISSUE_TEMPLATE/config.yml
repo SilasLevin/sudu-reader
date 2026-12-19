@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: "🧩 社区插件广场（浏览 / 发布 .suduplugin）"
+    url: https://github.com/SilasLevin/sudu-reader/discussions/categories/plugins
+    about: 浏览社区分享的外部插件，或发布你自己开发的 .suduplugin 插件包
+  - name: "💬 使用求助与功能交流（Discussions）"
+    url: https://github.com/SilasLevin/sudu-reader/discussions
+    about: 日常使用问答、Vibe-Coding 改造经验分享与想法交流

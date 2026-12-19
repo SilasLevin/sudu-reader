@@ -132,6 +132,8 @@
     <string name="settings_user_guide_title">User Guide</string>
     <string name="settings_user_guide_desc">Open or restore “Welcome to SuDu”</string>
     <string name="settings_user_guide_error">Unable to open the user guide</string>
+    <string name="settings_feedback_title">Feedback &amp; Bug Reports</string>
+    <string name="settings_feedback_desc">Report a bug or suggest improvements on GitHub Issues</string>
 
     <!-- Plugin Manager -->
     <string name="plugins_title">Plugins</string>

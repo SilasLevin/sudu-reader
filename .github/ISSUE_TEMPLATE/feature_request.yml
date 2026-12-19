@@ -1,0 +1,36 @@
+name: "💡 功能建议 / Feature Request"
+description: "提出核心阅读体验改进建议，或申请新的 plugin-api 扩展钩子"
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        素读核心底座保持极简稳定，个性化功能更推荐通过独立 `.suduplugin` 外部插件实现；同时非常欢迎提交核心阅读体验改进或缺失的 `plugin-api` 扩展钩子需求！
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 建议范围 / Scope
+      options:
+        - 核心阅读器 / 书架体验
+        - plugin-api 扩展接口
+        - plugin-sdk-template / 文档
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点 / Use Case
+      placeholder: 描述你遇到的具体场景或当前缺什么能力
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望效果 / Proposed Solution
+      placeholder: 你希望如何交互、渲染或通过插件接口扩展
+    validations:
+      required: true
