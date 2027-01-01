@@ -13,16 +13,16 @@ object TxtChapterParser {
     private const val VOLUME_HEADER_ONLY_GAP_BYTES = 140L
 
     private val VOLUME_PATTERNS = listOf(
-        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d]+[卷部集](?:[\s　:：、.\-—].*)?$"""),
-        Regex("""^\s*卷[零〇一二两三四五六七八九十百千万亿\d]+(?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d０-９]+[卷部集](?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*卷[零〇一二两三四五六七八九十百千万亿\d０-９]+(?:[\s　:：、.\-—].*)?$"""),
         Regex("""^\s*(?:Volume|VOLUME|Vol\.?|Book|BOOK|Part|PART)\s*[\dIVXLCDM]+(?:[\s:.\-—].*)?$""")
     )
 
     private val CHAPTER_PATTERNS = listOf(
-        Regex("""^\s*第[零〇一二两三四五六七八九十百千万亿\d]+[章节回篇](?:[\s　:：、.\-—].*)?$"""),
-        Regex("""^\s*(?:序章|序言|楔子|引子|前言|序幕|尾声|后记|终章|番外|正文)(?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*(?:正文[\s　]+)?第[零〇一二两三四五六七八九十百千万亿\d０-９]+[章节回篇话幕折](?:[\s　:：、.\-—].*)?$"""),
+        Regex("""^\s*(?:序章|序言|楔子|引子|前言|序幕|尾声|后记|终章|番外|外传|后传|正文)(?:[\s　:：、.\-—\d一二三四五六七八九十].*)?$"""),
         Regex("""^\s*(?:Chapter|CHAPTER|Prologue|Epilogue|Section)\s*[\dIVXLCDM]*(?:[\s:.\-—].*)?$"""),
-        Regex("""^\s*[【\[（(][零一二三四五六七八九十百千万\d]+[】\]）)][\s　]+.{1,36}$""")
+        Regex("""^\s*[【\[（(][零一二三四五六七八九十百千万\d０-９]+[】\]）)][\s　]+.{1,36}$""")
     )
 
     fun isVolumeHeading(line: String): Boolean {
@@ -127,53 +127,72 @@ object TxtChapterParser {
 
     private fun scanUtf16Headings(file: File, charset: Charset): List<HeadingHit> {
         val hits = mutableListOf<HeadingHit>()
-        val allBytes = file.readBytes()
         val isLe = charset == Charsets.UTF_16LE
-        var pos = 0
-        if (allBytes.size >= 2 &&
-            ((isLe && allBytes[0] == 0xFF.toByte() && allBytes[1] == 0xFE.toByte()) ||
-                (!isLe && allBytes[0] == 0xFE.toByte() && allBytes[1] == 0xFF.toByte()))
-        ) {
-            pos = 2
-        }
-        var lineStart = pos
-        while (pos + 1 < allBytes.size) {
-            val ch = if (isLe) {
-                ((allBytes[pos + 1].toInt() and 0xFF) shl 8) or (allBytes[pos].toInt() and 0xFF)
-            } else {
-                ((allBytes[pos].toInt() and 0xFF) shl 8) or (allBytes[pos + 1].toInt() and 0xFF)
-            }
-            pos += 2
-            if (ch == '\n'.code) {
-                val len = (pos - 2) - lineStart
-                if (len in 2..300) {
-                    val line = String(allBytes, lineStart, len, charset).trimEnd('\r').trim()
-                    val isVolume = isVolumeHeading(line)
-                    if (isVolume || isChapterHeading(line)) {
-                        hits.add(
-                            HeadingHit(
-                                title = line,
-                                byteOffset = lineStart.toLong(),
-                                lineEndByteOffset = pos.toLong(),
-                                isVolume = isVolume
-                            )
-                        )
+        val lineBuf = ByteArrayOutputStream(320)
+        BufferedInputStream(file.inputStream(), 64 * 1024).use { input ->
+            var offset = 0L
+            var lineStart = 0L
+            var skippedBom = false
+            val pair = ByteArray(2)
+            while (true) {
+                val b0 = input.read()
+                if (b0 < 0) break
+                val b1 = input.read()
+                if (b1 < 0) break
+                pair[0] = b0.toByte()
+                pair[1] = b1.toByte()
+
+                if (!skippedBom && offset == 0L) {
+                    skippedBom = true
+                    if ((isLe && pair[0] == 0xFF.toByte() && pair[1] == 0xFE.toByte()) ||
+                        (!isLe && pair[0] == 0xFE.toByte() && pair[1] == 0xFF.toByte())
+                    ) {
+                        offset = 2L
+                        lineStart = 2L
+                        continue
                     }
                 }
-                lineStart = pos
+
+                val ch = if (isLe) {
+                    ((b1 and 0xFF) shl 8) or (b0 and 0xFF)
+                } else {
+                    ((b0 and 0xFF) shl 8) or (b1 and 0xFF)
+                }
+                offset += 2L
+
+                if (ch == '\n'.code) {
+                    val len = lineBuf.size()
+                    if (len in 2..300) {
+                        val line = String(lineBuf.toByteArray(), charset).trimEnd('\r').trim()
+                        val isVolume = isVolumeHeading(line)
+                        if (isVolume || isChapterHeading(line)) {
+                            hits.add(
+                                HeadingHit(
+                                    title = line,
+                                    byteOffset = lineStart,
+                                    lineEndByteOffset = offset,
+                                    isVolume = isVolume
+                                )
+                            )
+                        }
+                    }
+                    lineBuf.reset()
+                    lineStart = offset
+                } else if (lineBuf.size() < 304) {
+                    lineBuf.write(b0)
+                    lineBuf.write(b1)
+                }
             }
-        }
-        if (lineStart < allBytes.size) {
-            val len = allBytes.size - lineStart
-            if (len in 2..300) {
-                val line = String(allBytes, lineStart, len, charset).trimEnd('\r').trim()
+            val tailLen = lineBuf.size()
+            if (tailLen in 2..300) {
+                val line = String(lineBuf.toByteArray(), charset).trimEnd('\r').trim()
                 val isVolume = isVolumeHeading(line)
                 if (isVolume || isChapterHeading(line)) {
                     hits.add(
                         HeadingHit(
                             title = line,
-                            byteOffset = lineStart.toLong(),
-                            lineEndByteOffset = allBytes.size.toLong(),
+                            byteOffset = lineStart,
+                            lineEndByteOffset = offset,
                             isVolume = isVolume
                         )
                     )
@@ -260,10 +279,19 @@ object TxtChapterParser {
         val result = mutableListOf<ChapterMeta>()
         for (chapter in chapters) {
             val size = chapter.endByteOffset - chapter.startByteOffset
-            if (size <= MAX_SINGLE_CHAPTER_BEFORE_SPLIT || isUtf16) {
+            if (size <= MAX_SINGLE_CHAPTER_BEFORE_SPLIT) {
                 result.add(chapter)
             } else {
-                val parts = splitByteRangeAtNewlines(file, chapter.startByteOffset, chapter.endByteOffset)
+                val parts = if (isUtf16) {
+                    splitUtf16ByteRangeAtNewlines(
+                        file = file,
+                        rangeStart = chapter.startByteOffset,
+                        rangeEnd = chapter.endByteOffset,
+                        isLe = charset == Charsets.UTF_16LE
+                    )
+                } else {
+                    splitByteRangeAtNewlines(file, chapter.startByteOffset, chapter.endByteOffset)
+                }
                 parts.forEachIndexed { partIdx, (start, end) ->
                     val partTitle = when {
                         chapters.size == 1 -> "第 ${partIdx + 1} 节"
@@ -285,6 +313,47 @@ object TxtChapterParser {
             }
         }
         return result
+    }
+
+    private fun splitUtf16ByteRangeAtNewlines(
+        file: File,
+        rangeStart: Long,
+        rangeEnd: Long,
+        isLe: Boolean
+    ): List<Pair<Long, Long>> {
+        val parts = mutableListOf<Pair<Long, Long>>()
+        file.inputStream().use { raw ->
+            var skipped = 0L
+            while (skipped < rangeStart) {
+                val n = raw.skip(rangeStart - skipped)
+                if (n <= 0) break
+                skipped += n
+            }
+            val input = BufferedInputStream(raw, 32 * 1024)
+            var currentStart = rangeStart
+            var cursor = rangeStart
+            val sectionBytes = VIRTUAL_SECTION_BYTES * 2L
+            while (cursor + 1 < rangeEnd) {
+                val b0 = input.read()
+                if (b0 < 0) break
+                val b1 = input.read()
+                if (b1 < 0) break
+                cursor += 2L
+                val ch = if (isLe) {
+                    ((b1 and 0xFF) shl 8) or (b0 and 0xFF)
+                } else {
+                    ((b0 and 0xFF) shl 8) or (b1 and 0xFF)
+                }
+                if (cursor - currentStart >= sectionBytes && ch == '\n'.code) {
+                    parts.add(currentStart to cursor)
+                    currentStart = cursor
+                }
+            }
+            if (currentStart < rangeEnd) {
+                parts.add(currentStart to rangeEnd)
+            }
+        }
+        return parts
     }
 
     private fun splitByteRangeAtNewlines(

@@ -87,4 +87,39 @@ class TxtChapterParserTest {
         assertEquals("第三章 魔道", chapters[2].title)
         assertEquals("卷二 天府纵横", chapters[2].volumeTitle)
     }
+
+    @Test
+    fun streamsUtf16ChaptersAndSplitsOversizedUtf16Sections() = runTest {
+        val chFile = tempFolder.newFile("utf16_chapters.txt")
+        val content = buildString {
+            appendLine("第１话 启程")
+            appendLine("    清晨薄雾散去。")
+            appendLine("正文 第二幕 归途")
+            appendLine("    长夜终有尽头。")
+            appendLine("外传 尾声")
+            appendLine("    山花烂漫。")
+        }
+        val bom = byteArrayOf(0xFF.toByte(), 0xFE.toByte())
+        chFile.writeBytes(bom + content.toByteArray(Charsets.UTF_16LE))
+
+        TxtBookSource.open(chFile).use { source ->
+            assertEquals(3, source.chapters.size)
+            assertEquals("第１话 启程", source.chapters[0].title)
+            assertEquals("正文 第二幕 归途", source.chapters[1].title)
+            assertEquals("外传 尾声", source.chapters[2].title)
+            val blocks = source.loadChapterBlocks(1)
+            assertTrue(blocks.any { it is ContentBlock.Paragraph && it.text == "长夜终有尽头。" })
+        }
+
+        val bigUtf16 = tempFolder.newFile("utf16_big.txt")
+        val line = "这是一段用于测试超长无章节 UTF-16 小说自动按行切分的正文内容。\n"
+        val bigSb = StringBuilder()
+        repeat(2600) { bigSb.append(line) }
+        bigUtf16.writeBytes(bom + bigSb.toString().toByteArray(Charsets.UTF_16LE))
+
+        val splitChapters = TxtChapterParser.parseChapters(bigUtf16, Charsets.UTF_16LE)
+        assertTrue("Expected oversized UTF-16 file to split into >= 3 sections, got ${splitChapters.size}", splitChapters.size >= 3)
+        assertEquals(0L, splitChapters.first().startByteOffset)
+        assertEquals(bigUtf16.length(), splitChapters.last().endByteOffset)
+    }
 }

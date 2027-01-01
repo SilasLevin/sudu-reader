@@ -3,12 +3,14 @@ package com.sudu.reader.core.engine.epub
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import com.sudu.reader.core.engine.txt.EncodingDetector
 import com.sudu.reader.pluginapi.BookSource
 import com.sudu.reader.pluginapi.ChapterMeta
 import com.sudu.reader.pluginapi.ContentBlock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -108,7 +110,7 @@ class EpubBookSource(
 
     private fun readEntryText(path: String): String? {
         val bytes = readEntryBytes(path) ?: return null
-        return bytes.toString(Charsets.UTF_8)
+        return decodeXhtmlBytes(bytes)
     }
 
     private fun readEntryBytes(path: String): ByteArray? = synchronized(zipLock) {
@@ -126,11 +128,41 @@ class EpubBookSource(
     }
 
     companion object {
+        private const val MAX_DECODED_DIMENSION_PX = 4096
+        private val XML_ENCODING_REGEX = Regex(
+            """encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""",
+            RegexOption.IGNORE_CASE
+        )
+
         fun open(file: File): EpubBookSource {
             val zip = ZipFile(file)
             val entryMap = EpubPackageParser.buildEntryLookup(zip)
             val info = EpubPackageParser.parse(zip, fallbackTitle = file.nameWithoutExtension)
             return EpubBookSource(zip, entryMap, info.chapters)
+        }
+
+        fun decodeXhtmlBytes(bytes: ByteArray): String {
+            if (bytes.isEmpty()) return ""
+            val declaredCharset = detectDeclaredXmlCharset(bytes)
+            val charset = declaredCharset ?: EncodingDetector.detect(bytes)
+            return String(bytes, charset).removePrefix("\uFEFF")
+        }
+
+        private fun detectDeclaredXmlCharset(bytes: ByteArray): Charset? {
+            if (bytes.size >= 2 &&
+                ((bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) ||
+                    (bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()))
+            ) {
+                return null // Let BOM detection handle UTF-16 accurately.
+            }
+            val headLen = minOf(bytes.size, 256)
+            val asciiHead = String(bytes, 0, headLen, Charsets.ISO_8859_1)
+            val match = XML_ENCODING_REGEX.find(asciiHead) ?: return null
+            val name = match.groupValues[1].trim()
+            if (name.equals("utf-8", ignoreCase = true) || name.equals("utf8", ignoreCase = true)) {
+                return null // Still verify validity via EncodingDetector in case header lied about GBK.
+            }
+            return runCatching { Charset.forName(name) }.getOrNull()
         }
 
         fun calculateInSampleSize(srcW: Int, srcH: Int, reqW: Int, reqH: Int): Int {
@@ -141,6 +173,13 @@ class EpubBookSource(
                 while ((halfH / inSampleSize) >= reqH && (halfW / inSampleSize) >= reqW) {
                     inSampleSize *= 2
                 }
+            }
+            // Guard against extreme aspect-ratio images (tall webtoons / wide panoramic spreads)
+            // exceeding OpenGL hardware texture limits or exhausting heap memory.
+            while ((srcW / inSampleSize) > MAX_DECODED_DIMENSION_PX ||
+                (srcH / inSampleSize) > MAX_DECODED_DIMENSION_PX
+            ) {
+                inSampleSize *= 2
             }
             return inSampleSize.coerceAtLeast(1)
         }

@@ -1,5 +1,6 @@
 package com.sudu.reader.core.ui.bookshelf
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -27,15 +28,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Button
@@ -107,8 +112,8 @@ fun BookshelfScreen(
         }
     }
 
-    val supportedMimeTypes = remember(pluginHost) {
-        pluginHost.formatRegistry.supportedPickerMimeTypes()
+    val activeFormatsLabel = remember(pluginHost) {
+        pluginHost.formatRegistry.displayFormatNames()
     }
 
     var searchExpanded by remember { mutableStateOf(false) }
@@ -116,14 +121,26 @@ fun BookshelfScreen(
     var showSortMenu by remember { mutableStateOf(false) }
 
     var activeBookForSheet by remember { mutableStateOf<BookEntity?>(null) }
+    var bookForDetails by remember { mutableStateOf<BookEntity?>(null) }
+    var bookForCoverPick by remember { mutableStateOf<BookEntity?>(null) }
     var bookToEdit by remember { mutableStateOf<BookEntity?>(null) }
     var bookToMove by remember { mutableStateOf<BookEntity?>(null) }
     var bookToDelete by remember { mutableStateOf<BookEntity?>(null) }
+    var showBatchMoveDialog by remember { mutableStateOf(false) }
+    var showBatchDeleteDialog by remember { mutableStateOf(false) }
 
     var showCreateGroupDialog by remember { mutableStateOf(false) }
     var groupToManage by remember { mutableStateOf<ShelfGroupEntity?>(null) }
     var groupToRename by remember { mutableStateOf<ShelfGroupEntity?>(null) }
     var groupToDelete by remember { mutableStateOf<ShelfGroupEntity?>(null) }
+
+    BackHandler(enabled = state.isSelectionMode) {
+        viewModel.clearSelection()
+    }
+    BackHandler(enabled = searchExpanded && !state.isSelectionMode) {
+        viewModel.updateSearchQuery("")
+        searchExpanded = false
+    }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -135,6 +152,21 @@ fun BookshelfScreen(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
         if (treeUri != null) viewModel.importFolder(treeUri)
+    }
+
+    val coverPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val targetBook = bookForCoverPick
+        bookForCoverPick = null
+        if (uri != null && targetBook != null) {
+            viewModel.updateBookCover(
+                book = targetBook,
+                imageUri = uri,
+                successMessage = context.getString(R.string.book_cover_updated),
+                failMessage = context.getString(R.string.book_cover_update_failed)
+            )
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -158,7 +190,7 @@ fun BookshelfScreen(
                                 s.skippedDuplicateCount
                             )
                         s.failedCount > 0 -> context.getString(R.string.bookshelf_import_failed)
-                        else -> context.getString(R.string.bookshelf_import_none)
+                        else -> context.getString(R.string.bookshelf_import_none_formats, activeFormatsLabel)
                     }
                     snackbarHostState.showSnackbar(msg)
                 }
@@ -171,85 +203,137 @@ fun BookshelfScreen(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground
-                ),
-                title = {
-                    if (searchExpanded) {
-                        TextField(
-                            value = state.searchQuery,
-                            onValueChange = viewModel::updateSearchQuery,
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.bookshelf_search_hint),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            },
-                            singleLine = true,
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(R.string.bookshelf_title),
-                            style = MaterialTheme.typography.headlineSmall
-                        )
-                    }
-                },
-                actions = {
-                    if (searchExpanded) {
-                        IconButton(onClick = {
-                            viewModel.updateSearchQuery("")
-                            searchExpanded = false
-                        }) {
+            if (state.isSelectionMode) {
+                val selectedCount = state.selectedBookIds.size
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    navigationIcon = {
+                        IconButton(onClick = viewModel::clearSelection) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
                         }
-                    } else {
-                        pluginHost.bookshelfTopActions.forEach { action ->
-                            action.RenderAction(bookshelfController)
+                    },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.bookshelf_selected_count, selectedCount),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = viewModel::toggleSelectAllVisible) {
+                            Icon(
+                                Icons.Rounded.SelectAll,
+                                contentDescription = stringResource(R.string.bookshelf_select_all)
+                            )
                         }
-                        IconButton(onClick = { searchExpanded = true }) {
-                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search))
+                        IconButton(
+                            onClick = { showBatchMoveDialog = true },
+                            enabled = selectedCount > 0
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.DriveFileMove,
+                                contentDescription = stringResource(R.string.book_move_group)
+                            )
                         }
-                        Box {
-                            IconButton(onClick = { showImportMenu = true }) {
-                                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.bookshelf_import_button))
-                            }
-                            DropdownMenu(
-                                expanded = showImportMenu,
-                                onDismissRequest = { showImportMenu = false }
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.bookshelf_import_files)) },
-                                    leadingIcon = { Icon(Icons.Rounded.UploadFile, contentDescription = null) },
-                                    onClick = {
-                                        showImportMenu = false
-                                        filePickerLauncher.launch(supportedMimeTypes)
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.bookshelf_import_folder)) },
-                                    leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
-                                    onClick = {
-                                        showImportMenu = false
-                                        folderPickerLauncher.launch(null)
-                                    }
-                                )
-                            }
-                        }
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.action_settings))
+                        IconButton(
+                            onClick = { showBatchDeleteDialog = true },
+                            enabled = selectedCount > 0
+                        ) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.action_delete),
+                                tint = if (selectedCount > 0) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                }
+                            )
                         }
                     }
-                }
-            )
+                )
+            } else {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        titleContentColor = MaterialTheme.colorScheme.onBackground
+                    ),
+                    title = {
+                        if (searchExpanded) {
+                            TextField(
+                                value = state.searchQuery,
+                                onValueChange = viewModel::updateSearchQuery,
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.bookshelf_search_hint),
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                },
+                                singleLine = true,
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            Text(
+                                text = stringResource(R.string.bookshelf_title),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                    },
+                    actions = {
+                        if (searchExpanded) {
+                            IconButton(onClick = {
+                                viewModel.updateSearchQuery("")
+                                searchExpanded = false
+                            }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close))
+                            }
+                        } else {
+                            pluginHost.bookshelfTopActions.forEach { action ->
+                                action.RenderAction(bookshelfController)
+                            }
+                            IconButton(onClick = { searchExpanded = true }) {
+                                Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search))
+                            }
+                            Box {
+                                IconButton(onClick = { showImportMenu = true }) {
+                                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.bookshelf_import_button))
+                                }
+                                DropdownMenu(
+                                    expanded = showImportMenu,
+                                    onDismissRequest = { showImportMenu = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.bookshelf_import_files_formats, activeFormatsLabel)) },
+                                        leadingIcon = { Icon(Icons.Rounded.UploadFile, contentDescription = null) },
+                                        onClick = {
+                                            showImportMenu = false
+                                            filePickerLauncher.launch(arrayOf("*/*"))
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.bookshelf_import_folder)) },
+                                        leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null) },
+                                        onClick = {
+                                            showImportMenu = false
+                                            folderPickerLauncher.launch(null)
+                                        }
+                                    )
+                                }
+                            }
+                            IconButton(onClick = onOpenSettings) {
+                                Icon(Icons.Rounded.Settings, contentDescription = stringResource(R.string.action_settings))
+                            }
+                        }
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -272,7 +356,7 @@ fun BookshelfScreen(
                 }
             }
 
-            // Group filter chips row
+            // Group filter chips row (with live book counts)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -281,19 +365,29 @@ fun BookshelfScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val allLabel = if (state.totalBookCount > 0) {
+                    "${stringResource(R.string.group_all)} (${state.totalBookCount})"
+                } else {
+                    stringResource(R.string.group_all)
+                }
                 FilterChip(
                     selected = state.selectedFilter is GroupFilter.All,
                     onClick = { viewModel.selectFilter(GroupFilter.All) },
-                    label = { Text(stringResource(R.string.group_all)) },
+                    label = { Text(allLabel) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 )
+                val ungroupedLabel = if (state.ungroupedCount > 0) {
+                    "${stringResource(R.string.group_ungrouped)} (${state.ungroupedCount})"
+                } else {
+                    stringResource(R.string.group_ungrouped)
+                }
                 FilterChip(
                     selected = state.selectedFilter is GroupFilter.Ungrouped,
                     onClick = { viewModel.selectFilter(GroupFilter.Ungrouped) },
-                    label = { Text(stringResource(R.string.group_ungrouped)) },
+                    label = { Text(ungroupedLabel) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -301,6 +395,8 @@ fun BookshelfScreen(
                 )
                 state.groups.forEach { group ->
                     val selected = (state.selectedFilter as? GroupFilter.Custom)?.groupId == group.id
+                    val count = state.groupBookCounts[group.id] ?: 0
+                    val groupLabel = if (count > 0) "${group.name} ($count)" else group.name
                     Surface(
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -312,7 +408,7 @@ fun BookshelfScreen(
                         )
                     ) {
                         Text(
-                            text = group.name,
+                            text = groupLabel,
                             style = MaterialTheme.typography.labelLarge,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                         )
@@ -331,7 +427,7 @@ fun BookshelfScreen(
                 }
             }
 
-            // Sort & View mode control bar
+            // Sort, Batch Select & View mode control bar
             if (state.totalBookCount > 0) {
                 Row(
                     modifier = Modifier
@@ -349,6 +445,7 @@ fun BookshelfScreen(
                                     BookshelfSort.RECENT -> stringResource(R.string.sort_recent)
                                     BookshelfSort.ADDED -> stringResource(R.string.sort_added)
                                     BookshelfSort.TITLE -> stringResource(R.string.sort_title)
+                                    BookshelfSort.PROGRESS -> stringResource(R.string.sort_progress)
                                 },
                                 style = MaterialTheme.typography.labelLarge
                             )
@@ -365,6 +462,7 @@ fun BookshelfScreen(
                                                 BookshelfSort.RECENT -> stringResource(R.string.sort_recent)
                                                 BookshelfSort.ADDED -> stringResource(R.string.sort_added)
                                                 BookshelfSort.TITLE -> stringResource(R.string.sort_title)
+                                                BookshelfSort.PROGRESS -> stringResource(R.string.sort_progress)
                                             }
                                         )
                                     },
@@ -377,20 +475,31 @@ fun BookshelfScreen(
                         }
                     }
 
-                    IconButton(onClick = viewModel::toggleViewMode) {
-                        Icon(
-                            imageVector = if (state.viewMode == BookshelfViewMode.GRID) {
-                                Icons.AutoMirrored.Rounded.List
-                            } else {
-                                Icons.Rounded.GridView
-                            },
-                            contentDescription = if (state.viewMode == BookshelfViewMode.GRID) {
-                                stringResource(R.string.view_list)
-                            } else {
-                                stringResource(R.string.view_grid)
-                            },
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!state.isSelectionMode) {
+                            IconButton(onClick = { viewModel.enterSelectionMode() }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = stringResource(R.string.bookshelf_batch_manage),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        IconButton(onClick = viewModel::toggleViewMode) {
+                            Icon(
+                                imageVector = if (state.viewMode == BookshelfViewMode.GRID) {
+                                    Icons.AutoMirrored.Rounded.List
+                                } else {
+                                    Icons.Rounded.GridView
+                                },
+                                contentDescription = if (state.viewMode == BookshelfViewMode.GRID) {
+                                    stringResource(R.string.view_list)
+                                } else {
+                                    stringResource(R.string.view_grid)
+                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -399,7 +508,8 @@ fun BookshelfScreen(
                 if (!state.isInitializing) {
                     EmptyShelfState(
                         hasAnyBooks = state.totalBookCount > 0,
-                        onImportFiles = { filePickerLauncher.launch(supportedMimeTypes) },
+                        activeFormatsLabel = activeFormatsLabel,
+                        onImportFiles = { filePickerLauncher.launch(arrayOf("*/*")) },
                         onImportFolder = { folderPickerLauncher.launch(null) }
                     )
                 }
@@ -412,10 +522,25 @@ fun BookshelfScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(state.books, key = { it.id }) { book ->
+                        val isSelected = book.id in state.selectedBookIds
                         BookGridItem(
                             book = book,
-                            onClick = { onOpenBook(book.id) },
-                            onLongClick = { activeBookForSheet = book }
+                            selectionMode = state.isSelectionMode,
+                            selected = isSelected,
+                            onClick = {
+                                if (state.isSelectionMode) {
+                                    viewModel.toggleBookSelection(book.id)
+                                } else {
+                                    onOpenBook(book.id)
+                                }
+                            },
+                            onLongClick = {
+                                if (state.isSelectionMode) {
+                                    viewModel.toggleBookSelection(book.id)
+                                } else {
+                                    activeBookForSheet = book
+                                }
+                            }
                         )
                     }
                 }
@@ -426,10 +551,25 @@ fun BookshelfScreen(
                     modifier = Modifier.fillMaxSize()
                 ) {
                     items(state.books, key = { it.id }) { book ->
+                        val isSelected = book.id in state.selectedBookIds
                         BookListItem(
                             book = book,
-                            onClick = { onOpenBook(book.id) },
-                            onMoreClick = { activeBookForSheet = book }
+                            selectionMode = state.isSelectionMode,
+                            selected = isSelected,
+                            onClick = {
+                                if (state.isSelectionMode) {
+                                    viewModel.toggleBookSelection(book.id)
+                                } else {
+                                    onOpenBook(book.id)
+                                }
+                            },
+                            onMoreClick = {
+                                if (state.isSelectionMode) {
+                                    viewModel.toggleBookSelection(book.id)
+                                } else {
+                                    activeBookForSheet = book
+                                }
+                            }
                         )
                     }
                 }
@@ -442,10 +582,53 @@ fun BookshelfScreen(
             book = book,
             pluginActions = pluginHost.bookshelfBookActions,
             controller = bookshelfController,
+            onDetails = { bookForDetails = book },
             onEdit = { bookToEdit = book },
             onMoveGroup = { bookToMove = book },
+            onSelectMultiple = { viewModel.enterSelectionMode(initialBookId = book.id) },
             onDelete = { bookToDelete = book },
             onDismiss = { activeBookForSheet = null }
+        )
+    }
+
+    bookForDetails?.let { book ->
+        BookDetailsDialog(
+            book = book,
+            onPickCover = {
+                bookForCoverPick = book
+                coverPickerLauncher.launch(arrayOf("image/*"))
+            },
+            onClearCover = {
+                viewModel.clearBookCover(book, context.getString(R.string.book_cover_reset_done))
+            },
+            onChangeTxtEncoding = { encoding ->
+                viewModel.updateTxtEncoding(
+                    book = book,
+                    encodingName = encoding,
+                    successMessage = context.getString(R.string.book_encoding_updated, encoding),
+                    failMessage = context.getString(R.string.book_encoding_update_failed)
+                )
+            },
+            onResetProgress = {
+                viewModel.resetReadingProgress(book.id, context.getString(R.string.book_progress_reset_done))
+            },
+            onDismiss = { bookForDetails = null }
+        )
+    }
+
+    if (showBatchMoveDialog) {
+        MoveBookToGroupDialog(
+            groups = state.groups,
+            onSelectGroup = { groupId -> viewModel.moveSelectedBooksToGroup(groupId) },
+            onDismiss = { showBatchMoveDialog = false }
+        )
+    }
+
+    if (showBatchDeleteDialog) {
+        BatchDeleteBooksDialog(
+            count = state.selectedBookIds.size,
+            onConfirm = viewModel::deleteSelectedBooks,
+            onDismiss = { showBatchDeleteDialog = false }
         )
     }
 
@@ -509,6 +692,7 @@ fun BookshelfScreen(
 @Composable
 private fun EmptyShelfState(
     hasAnyBooks: Boolean,
+    activeFormatsLabel: String,
     onImportFiles: () -> Unit,
     onImportFolder: () -> Unit
 ) {
@@ -542,7 +726,7 @@ private fun EmptyShelfState(
         if (!hasAnyBooks) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.bookshelf_empty_subtitle),
+                text = stringResource(R.string.bookshelf_empty_subtitle_formats, activeFormatsLabel),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -551,7 +735,7 @@ private fun EmptyShelfState(
             Button(onClick = onImportFiles, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Rounded.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.bookshelf_import_files))
+                Text(stringResource(R.string.bookshelf_import_files_formats, activeFormatsLabel))
             }
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(onClick = onImportFolder, shape = RoundedCornerShape(12.dp)) {

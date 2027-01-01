@@ -48,6 +48,7 @@ import com.sudu.reader.core.plugin.external.TofuDecision
 @Composable
 internal fun PluginImportConfirmDialog(
     inspection: PackageInspectionResult.ReadyToInstall,
+    queueProgress: Pair<Int, Int>? = null,
     onConfirmInstall: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -66,10 +67,15 @@ internal fun PluginImportConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
+            val baseTitle = stringResource(
+                if (isUpdate) R.string.plugins_update_dialog_title else R.string.plugins_import_dialog_title
+            )
             Text(
-                text = stringResource(
-                    if (isUpdate) R.string.plugins_update_dialog_title else R.string.plugins_import_dialog_title
-                )
+                text = if (queueProgress != null && queueProgress.second > 1) {
+                    "$baseTitle (${queueProgress.first}/${queueProgress.second})"
+                } else {
+                    baseTitle
+                }
             )
         },
         text = {

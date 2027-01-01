@@ -10,7 +10,7 @@ import com.sudu.reader.pluginapi.StyledSpan
  */
 object EpubXhtmlParser {
 
-    private val SKIP_CONTENT_TAGS = setOf("head", "style", "script", "title", "noscript")
+    private val SKIP_CONTENT_TAGS = setOf("head", "style", "script", "title", "noscript", "rp")
 
     private val BLOCK_TAGS = setOf(
         "p", "div", "section", "article", "header", "footer", "main", "aside",
@@ -50,14 +50,21 @@ object EpubXhtmlParser {
 
         var currentHeadingLevel = 0
         var quoteDepth = 0
+        var preDepth = 0
+        var rtStartPos = -1
         var skipDepth = 0
         var skipTagName: String? = null
 
         fun flushCurrentBlock() {
             val raw = currentText.toString()
             currentText.clear()
+            rtStartPos = -1
 
-            val normalized = normalizeParagraphText(raw, currentSpans)
+            val normalized = if (preDepth > 0) {
+                normalizePreformattedText(raw, currentSpans)
+            } else {
+                normalizeParagraphText(raw, currentSpans)
+            }
             currentSpans.clear()
 
             if (openStyleStarts.isNotEmpty()) {
@@ -157,6 +164,21 @@ object EpubXhtmlParser {
                             flushCurrentBlock()
                             quoteDepth = (quoteDepth - 1).coerceAtLeast(0)
                         }
+                        "pre" -> {
+                            flushCurrentBlock()
+                            preDepth = (preDepth - 1).coerceAtLeast(0)
+                        }
+                        "rt" -> {
+                            if (rtStartPos >= 0) {
+                                val hasRtText = currentText.substring(rtStartPos).any { !it.isWhitespace() }
+                                if (hasRtText) {
+                                    currentText.append(')')
+                                } else if (rtStartPos > 0 && currentText[rtStartPos - 1] == '(') {
+                                    currentText.setLength(rtStartPos - 1)
+                                }
+                                rtStartPos = -1
+                            }
+                        }
                         "b", "strong" -> closeInlineStyle(InlineSpanStyle.BOLD)
                         "i", "em", "cite" -> closeInlineStyle(InlineSpanStyle.ITALIC)
                         "u" -> closeInlineStyle(InlineSpanStyle.UNDERLINE)
@@ -174,7 +196,7 @@ object EpubXhtmlParser {
                                 blocks.add(ContentBlock.Image(entryPath = resolved, alt = alt))
                             }
                         }
-                        "br" -> if (currentText.isNotEmpty()) flushCurrentBlock()
+                        "br" -> if (preDepth > 0) currentText.append('\n') else if (currentText.isNotEmpty()) flushCurrentBlock()
                         "hr" -> {
                             flushCurrentBlock()
                             blocks.add(ContentBlock.Divider)
@@ -186,6 +208,16 @@ object EpubXhtmlParser {
                         "blockquote" -> {
                             flushCurrentBlock()
                             if (!isSelfClosing) quoteDepth++
+                        }
+                        "pre" -> {
+                            flushCurrentBlock()
+                            if (!isSelfClosing) preDepth++
+                        }
+                        "rt" -> {
+                            if (!isSelfClosing) {
+                                currentText.append('(')
+                                rtStartPos = currentText.length
+                            }
                         }
                         "b", "strong" -> if (!isSelfClosing) openStyleStarts.addLast(InlineSpanStyle.BOLD to currentText.length)
                         "i", "em", "cite" -> if (!isSelfClosing) openStyleStarts.addLast(InlineSpanStyle.ITALIC to currentText.length)
@@ -271,6 +303,28 @@ object EpubXhtmlParser {
         val mappedSpans = rawSpans.mapNotNull { span ->
             val s = indexMap[span.start.coerceIn(0, raw.length)].coerceIn(0, finalText.length)
             val e = indexMap[span.end.coerceIn(0, raw.length)].coerceIn(0, finalText.length)
+            if (e > s) StyledSpan(s, e, span.style) else null
+        }
+        return finalText to mappedSpans
+    }
+
+    private fun normalizePreformattedText(
+        raw: String,
+        rawSpans: List<StyledSpan>
+    ): Pair<String, List<StyledSpan>> {
+        if (raw.isEmpty()) return "" to emptyList()
+        val normalized = raw.replace("\r\n", "\n").replace('\r', '\n')
+        val lines = normalized.split('\n')
+        val firstNonBlank = lines.indexOfFirst { it.isNotBlank() }
+        if (firstNonBlank < 0) return "" to emptyList()
+        val lastNonBlank = lines.indexOfLast { it.isNotBlank() }
+        val trimPrefixLen = lines.take(firstNonBlank).sumOf { it.length + 1 }
+        val finalText = lines.subList(firstNonBlank, lastNonBlank + 1)
+            .joinToString("\n") { it.trimEnd() }
+        if (finalText.isEmpty()) return "" to emptyList()
+        val mappedSpans = rawSpans.mapNotNull { span ->
+            val s = (span.start - trimPrefixLen).coerceIn(0, finalText.length)
+            val e = (span.end - trimPrefixLen).coerceIn(s, finalText.length)
             if (e > s) StyledSpan(s, e, span.style) else null
         }
         return finalText to mappedSpans

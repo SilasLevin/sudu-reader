@@ -41,6 +41,9 @@ object EncodingDetector {
             return Charsets.UTF_16BE
         }
 
+        // Detect BOM-less UTF-16LE / UTF-16BE by NUL-byte cadence before UTF-8/GB18030 checks.
+        detectBomlessUtf16(bytes)?.let { return it }
+
         val effectiveLen = if (isTruncated) trimIncompleteUtf8Tail(bytes) else bytes.size
         if (isValidUtf8(bytes, effectiveLen)) {
             return Charsets.UTF_8
@@ -49,6 +52,26 @@ object EncodingDetector {
         return runCatching { Charset.forName("GB18030") }
             .recoverCatching { Charset.forName("GBK") }
             .getOrDefault(Charsets.UTF_8)
+    }
+
+    private fun detectBomlessUtf16(bytes: ByteArray): Charset? {
+        val sampleLen = minOf(bytes.size, 4096) and 0x7FFFFFFE // even byte count
+        if (sampleLen < 8) return null
+        var evenNulls = 0
+        var oddNulls = 0
+        val pairs = sampleLen / 2
+        for (i in 0 until sampleLen step 2) {
+            if (bytes[i] == 0.toByte()) evenNulls++
+            if (bytes[i + 1] == 0.toByte()) oddNulls++
+        }
+        // ASCII/Latin/punctuation characters in UTF-16 produce strong NUL cadence on one side
+        // (even indices for BE, odd indices for LE), while UTF-8/GB18030 text has no NUL bytes.
+        val minSignal = (pairs * 0.25).toInt().coerceAtLeast(3)
+        return when {
+            oddNulls >= minSignal && evenNulls * 4 < oddNulls -> Charsets.UTF_16LE
+            evenNulls >= minSignal && oddNulls * 4 < evenNulls -> Charsets.UTF_16BE
+            else -> null
+        }
     }
 
     private fun trimIncompleteUtf8Tail(bytes: ByteArray): Int {

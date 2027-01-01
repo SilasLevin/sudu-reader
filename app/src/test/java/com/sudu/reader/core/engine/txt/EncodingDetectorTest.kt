@@ -40,4 +40,13 @@ class EncodingDetectorTest {
         val bomBytes = byteArrayOf(0xFF.toByte(), 0xFE.toByte()) + text
         assertEquals(Charsets.UTF_16LE, EncodingDetector.detect(bomBytes))
     }
+
+    @Test
+    fun detectsBomlessUtf16LeAndUtf16Be() {
+        val sample = "Chapter 1: Hello SuDu Offline Reader\r\nLine 2 text."
+        val leBytes = sample.toByteArray(Charsets.UTF_16LE)
+        val beBytes = sample.toByteArray(Charsets.UTF_16BE)
+        assertEquals(Charsets.UTF_16LE, EncodingDetector.detect(leBytes))
+        assertEquals(Charsets.UTF_16BE, EncodingDetector.detect(beBytes))
+    }
 }

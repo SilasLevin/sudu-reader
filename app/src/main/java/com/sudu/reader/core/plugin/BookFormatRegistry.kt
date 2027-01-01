@@ -20,6 +20,7 @@ class BookFormatRegistry(
     fun findById(formatId: String): BookFormatProvider? = byId[formatId.uppercase()]
 
     fun matchForScan(fileName: String?, mimeType: String?): BookFormatProvider? {
+        findByExtension(fileName)?.let { return it }
         return orderedProviders.firstOrNull { it.matches(fileName, mimeType) }
     }
 
@@ -27,12 +28,50 @@ class BookFormatRegistry(
         fileName: String?,
         mimeType: String?,
         headerBytes: ByteArray
-    ): BookFormatProvider? {
-        // 1. Explicit extension or MIME match
-        orderedProviders.firstOrNull { it.matches(fileName, mimeType, headerBytes) }?.let { return it }
-        // 2. Content magic-byte sniff (e.g. ZIP/EPUB opened via opaque content:// URI)
-        return orderedProviders.firstOrNull { it.sniffMagicBytes(headerBytes) }
+    ): BookFormatProvider? = resolveCandidatesForImport(fileName, mimeType, headerBytes).firstOrNull()
+
+    /**
+     * Resolves candidate [BookFormatProvider]s in strict specificity order:
+     * 1. Explicit file extension match across all providers (prevents generic MIME types like
+     *    `text/plain` on `.md` files from shadowing extension-specific format plugins).
+     * 2. Explicit MIME or custom [BookFormatProvider.matches] match.
+     * 3. Fallback magic-byte sniffing.
+     */
+    fun resolveCandidatesForImport(
+        fileName: String?,
+        mimeType: String?,
+        headerBytes: ByteArray
+    ): List<BookFormatProvider> {
+        val extMatch = findByExtension(fileName)
+        if (extMatch != null) {
+            return listOf(extMatch)
+        }
+        val candidates = linkedSetOf<BookFormatProvider>()
+        for (provider in orderedProviders) {
+            if (provider.matches(fileName, mimeType, headerBytes)) {
+                candidates.add(provider)
+            }
+        }
+        for (provider in orderedProviders) {
+            if (provider.sniffMagicBytes(headerBytes)) {
+                candidates.add(provider)
+            }
+        }
+        return candidates.toList()
     }
+
+    private fun findByExtension(fileName: String?): BookFormatProvider? {
+        val ext = fileName
+            ?.substringAfterLast('.', missingDelimiterValue = "")
+            ?.trim()
+            ?.lowercase()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+        return orderedProviders.firstOrNull { ext in it.fileExtensions }
+    }
+
+    fun displayFormatNames(): String =
+        orderedProviders.joinToString(" / ") { it.displayName }
 
     fun supportedPickerMimeTypes(): Array<String> {
         val mimes = linkedSetOf<String>()

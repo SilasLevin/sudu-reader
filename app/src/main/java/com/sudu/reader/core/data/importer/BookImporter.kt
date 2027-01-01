@@ -1,11 +1,14 @@
 package com.sudu.reader.core.data.importer
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.sudu.reader.core.data.db.dao.BookDao
 import com.sudu.reader.core.data.db.entity.BookEntity
+import com.sudu.reader.core.engine.epub.EpubBookSource
 import com.sudu.reader.core.plugin.BookFormatRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -178,8 +181,8 @@ class BookImporter(
             if (totalBytes == 0L) return@withContext SingleImportResult.UnsupportedOrFailed
 
             val headerBytes = if (headerRead == headerBuffer.size) headerBuffer else headerBuffer.copyOf(headerRead)
-            val provider = formatRegistry.resolveForImport(displayName, mimeType, headerBytes)
-                ?: return@withContext SingleImportResult.UnsupportedOrFailed
+            val candidates = formatRegistry.resolveCandidatesForImport(displayName, mimeType, headerBytes)
+            if (candidates.isEmpty()) return@withContext SingleImportResult.UnsupportedOrFailed
 
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             val existing = bookDao.getBookByHash(hash)
@@ -187,24 +190,36 @@ class BookImporter(
                 return@withContext SingleImportResult.Duplicate(existing.id)
             }
 
-            val ext = provider.fileExtensions.firstOrNull() ?: provider.formatId.lowercase()
-            val destFile = File(booksDir, "$hash.$ext")
-            tempFile.copyTo(destFile, overwrite = true)
-
             val fallbackTitle = displayName
                 ?.substringBeforeLast('.')
                 ?.trim()
                 ?.takeIf { it.isNotBlank() }
                 ?: "Untitled"
 
-            val metadata = runCatching {
-                provider.inspectMetadata(destFile, fallbackTitle, hash, coversDir)
-            }.getOrNull()
+            var matchedProvider: com.sudu.reader.pluginapi.BookFormatProvider? = null
+            var matchedDestFile: File? = null
+            var matchedMetadata: com.sudu.reader.pluginapi.ImportedBookMetadata? = null
 
-            if (metadata == null) {
-                destFile.delete()
-                return@withContext SingleImportResult.UnsupportedOrFailed
+            for (provider in candidates) {
+                val ext = provider.fileExtensions.firstOrNull() ?: provider.formatId.lowercase()
+                val destFile = File(booksDir, "$hash.$ext")
+                tempFile.copyTo(destFile, overwrite = true)
+                val metadata = runCatching {
+                    provider.inspectMetadata(destFile, fallbackTitle, hash, coversDir)
+                }.getOrNull()
+                if (metadata != null) {
+                    matchedProvider = provider
+                    matchedDestFile = destFile
+                    matchedMetadata = metadata
+                    break
+                } else {
+                    destFile.delete()
+                }
             }
+
+            val provider = matchedProvider ?: return@withContext SingleImportResult.UnsupportedOrFailed
+            val destFile = matchedDestFile ?: return@withContext SingleImportResult.UnsupportedOrFailed
+            val metadata = matchedMetadata ?: return@withContext SingleImportResult.UnsupportedOrFailed
 
             val entity = BookEntity(
                 title = metadata.title.ifBlank { fallbackTitle },
@@ -225,6 +240,64 @@ class BookImporter(
             SingleImportResult.UnsupportedOrFailed
         } finally {
             tempFile.delete()
+        }
+    }
+
+    suspend fun saveCustomCover(
+        uri: Uri,
+        contentHash: String,
+        previousCoverPath: String?
+    ): String? = withContext(Dispatchers.IO) {
+        val bytes = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                var total = 0L
+                while (true) {
+                    val read = input.read(buf)
+                    if (read <= 0) break
+                    total += read
+                    if (total > 20L * 1024 * 1024) return@use null
+                    out.write(buf, 0, read)
+                }
+                out.toByteArray()
+            }
+        }.getOrNull() ?: return@withContext null
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = EpubBookSource.calculateInSampleSize(bounds.outWidth, bounds.outHeight, 480, 720)
+        }
+        val bitmap = runCatching {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+        }.getOrNull() ?: return@withContext null
+
+        val newCoverFile = File(coversDir, "${contentHash}_custom_${System.currentTimeMillis()}.jpg")
+        val saved = runCatching {
+            FileOutputStream(newCoverFile).use { out ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+            }
+        }.isSuccess
+        bitmap.recycle()
+        if (!saved) {
+            newCoverFile.delete()
+            return@withContext null
+        }
+        deleteCoverFileIfManaged(previousCoverPath)
+        newCoverFile.absolutePath
+    }
+
+    fun deleteCoverFileIfManaged(coverPath: String?) {
+        if (coverPath.isNullOrBlank()) return
+        runCatching {
+            val file = File(coverPath)
+            val coversCanonical = coversDir.canonicalPath
+            if (file.canonicalPath.startsWith(coversCanonical + File.separator)) {
+                file.delete()
+            }
         }
     }
 

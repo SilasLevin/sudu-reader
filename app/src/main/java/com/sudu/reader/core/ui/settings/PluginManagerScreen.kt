@@ -194,6 +194,9 @@ fun PluginManagerScreen(
     var inspectingPackage by remember { mutableStateOf(false) }
     var pendingInspection by remember { mutableStateOf<PackageInspectionResult.ReadyToInstall?>(null) }
     var rejectedDetail by remember { mutableStateOf<String?>(null) }
+    var importQueue by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var importBatchTotal by remember { mutableIntStateOf(0) }
+    var importBatchCurrent by remember { mutableIntStateOf(0) }
     var pluginToUninstall by remember { mutableStateOf<InstalledExternalPlugin?>(null) }
     var errorEntryToView by remember { mutableStateOf<ManagedPluginEntry?>(null) }
 
@@ -230,18 +233,44 @@ fun PluginManagerScreen(
         }
     }
 
+    fun advanceImportQueue() {
+        val next = importQueue.firstOrNull()
+        if (next != null) {
+            importQueue = importQueue.drop(1)
+            importBatchCurrent++
+            inspectUri(next)
+        } else {
+            importBatchTotal = 0
+            importBatchCurrent = 0
+        }
+    }
+
+    fun enqueueImportUris(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val busy = inspectingPackage || pendingInspection != null || rejectedDetail != null
+        if (busy) {
+            importQueue = importQueue + uris
+            importBatchTotal += uris.size
+        } else {
+            importBatchTotal = uris.size
+            importBatchCurrent = 1
+            importQueue = uris.drop(1)
+            inspectUri(uris.first())
+        }
+    }
+
     val importLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            inspectUri(uri)
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            enqueueImportUris(uris)
         }
     }
 
     LaunchedEffect(pendingImportUri) {
         val uri = pendingImportUri ?: return@LaunchedEffect
         onConsumePendingImportUri()
-        inspectUri(uri)
+        enqueueImportUris(listOf(uri))
     }
 
     Scaffold(
@@ -505,10 +534,11 @@ fun PluginManagerScreen(
         }
     }
 
-    // Dialog 1: Import Confirmation
+    // Dialog 1: Import Confirmation (supports sequential multi-file plugin import)
     pendingInspection?.let { inspection ->
         PluginImportConfirmDialog(
             inspection = inspection,
+            queueProgress = if (importBatchTotal > 1) importBatchCurrent to importBatchTotal else null,
             onConfirmInstall = {
                 pendingInspection = null
                 scope.launch {
@@ -532,11 +562,13 @@ fun PluginManagerScreen(
                             )
                         )
                     }
+                    advanceImportQueue()
                 }
             },
             onDismiss = {
                 externalPluginInstaller.discardStaged(inspection)
                 pendingInspection = null
+                advanceImportQueue()
             }
         )
     }
@@ -545,7 +577,10 @@ fun PluginManagerScreen(
     rejectedDetail?.let { detail ->
         PluginImportRejectedDialog(
             detail = detail,
-            onDismiss = { rejectedDetail = null }
+            onDismiss = {
+                rejectedDetail = null
+                advanceImportQueue()
+            }
         )
     }
 

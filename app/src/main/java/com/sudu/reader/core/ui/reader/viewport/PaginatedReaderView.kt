@@ -66,6 +66,7 @@ fun PaginatedReaderView(
     controller: ReaderController,
     loadImage: suspend (entryPath: String, maxW: Int, maxH: Int) -> Bitmap?,
     getCachedImage: (entryPath: String, maxW: Int, maxH: Int) -> Bitmap? = { _, _, _ -> null },
+    progressForPage: (ReaderPage) -> Float = { session.overallProgress },
     onNextPage: () -> Unit,
     onPreviousPage: () -> Unit,
     onToggleMenu: () -> Unit,
@@ -350,6 +351,7 @@ fun PaginatedReaderView(
                     isActivePage = false,
                     loadImage = loadImage,
                     getCachedImage = getCachedImage,
+                    progressForPage = progressForPage,
                     onToggleMenu = onToggleMenu
                 )
             }
@@ -375,6 +377,7 @@ fun PaginatedReaderView(
                     isActivePage = false,
                     loadImage = loadImage,
                     getCachedImage = getCachedImage,
+                    progressForPage = progressForPage,
                     onToggleMenu = onToggleMenu
                 )
             }
@@ -404,6 +407,7 @@ fun PaginatedReaderView(
                 isActivePage = true,
                 loadImage = loadImage,
                 getCachedImage = getCachedImage,
+                progressForPage = progressForPage,
                 onToggleMenu = onToggleMenu
             )
 
@@ -432,6 +436,7 @@ fun PaginatedReaderView(
                     isActivePage = false,
                     loadImage = loadImage,
                     getCachedImage = getCachedImage,
+                    progressForPage = progressForPage,
                     onToggleMenu = onToggleMenu
                 )
                 PageEdgeShadow(modifier = Modifier.align(Alignment.CenterEnd))
@@ -455,15 +460,20 @@ private fun PaginatedPageSlot(
     isActivePage: Boolean,
     loadImage: suspend (entryPath: String, maxW: Int, maxH: Int) -> Bitmap?,
     getCachedImage: (entryPath: String, maxW: Int, maxH: Int) -> Bitmap?,
+    progressForPage: (ReaderPage) -> Float,
     onToggleMenu: () -> Unit
 ) {
+    val pageProgress = remember(page, session.overallProgress, isActivePage) {
+        if (isActivePage) session.overallProgress else progressForPage(page)
+    }
     val interceptor = remember(page, pluginHost) {
         pluginHost.findPageInterceptor(page)
     }
     if (interceptor != null) {
+        val pageSession = if (isActivePage) session else session.copy(overallProgress = pageProgress)
         interceptor.RenderPage(
             page = page,
-            state = session,
+            state = pageSession,
             palette = palette,
             horizontalMargin = horizontalMargin,
             footerHeight = footerHeight,
@@ -477,7 +487,7 @@ private fun PaginatedPageSlot(
         ReaderPageSurface(
             page = page,
             chapterTitle = chapterTitle,
-            overallProgress = session.overallProgress,
+            overallProgress = pageProgress,
             clockText = session.clockText,
             batteryPercent = session.batteryPercent,
             config = config,

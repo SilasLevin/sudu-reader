@@ -58,8 +58,30 @@ interface BookDao {
     @Query("UPDATE books SET title = :title, author = :author WHERE id = :bookId")
     suspend fun updateMetadata(bookId: Long, title: String, author: String)
 
+    @Query("UPDATE books SET coverPath = :coverPath WHERE id = :bookId")
+    suspend fun updateCoverPath(bookId: Long, coverPath: String?)
+
+    @Query("UPDATE books SET encoding = :encoding, totalChapters = :totalChapters WHERE id = :bookId")
+    suspend fun updateEncodingAndChapters(bookId: Long, encoding: String, totalChapters: Int)
+
+    @Query(
+        """
+        UPDATE books
+        SET currentChapterIndex = 0,
+            currentBlockIndex = 0,
+            currentCharOffset = 0,
+            progress = 0.0,
+            lastReadAt = 0
+        WHERE id = :bookId
+        """
+    )
+    suspend fun resetReadingProgress(bookId: Long)
+
     @Query("UPDATE books SET groupId = :groupId WHERE id = :bookId")
     suspend fun updateGroup(bookId: Long, groupId: Long?)
+
+    @Query("UPDATE books SET groupId = :groupId WHERE id IN (:bookIds)")
+    suspend fun updateGroupBatch(bookIds: List<Long>, groupId: Long?)
 
     @Query("DELETE FROM books WHERE id = :bookId")
     suspend fun deleteById(bookId: Long)

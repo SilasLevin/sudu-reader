@@ -129,10 +129,16 @@ fun ReaderPageSurface(
                 spans = element.spans,
                 indentPx = indentPx
             )
+            val justificationMode = if (config.justifyText && element.kind != TextBlockKind.HEADING) {
+                Layout.JUSTIFICATION_MODE_INTER_WORD
+            } else {
+                Layout.JUSTIFICATION_MODE_NONE
+            }
             val layout = StaticLayout.Builder
                 .obtain(spannable, 0, spannable.length, paint, availWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setLineSpacing(0f, config.lineHeightMultiplier)
+                .setJustificationMode(justificationMode)
                 .setIncludePad(false)
                 .build()
             PreparedTextLayout(
@@ -170,21 +176,23 @@ fun ReaderPageSurface(
             .fillMaxSize()
             .background(palette.background)
     ) {
-        // Subtle header (chapter title)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(headerHeight)
-                .padding(horizontal = horizontalMargin),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Text(
-                text = chapterTitle,
-                color = palette.secondaryText,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        // Subtle header (hidden for full-image comic pages so the image fits fullViewportHeightPx without clipping)
+        if (!page.isFullImagePage) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(headerHeight)
+                    .padding(horizontal = horizontalMargin),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Text(
+                    text = chapterTitle,
+                    color = palette.secondaryText,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
 
         // Native text & inline image canvas

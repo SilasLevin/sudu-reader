@@ -2,6 +2,7 @@ package com.sudu.reader.core.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,9 @@ import com.sudu.reader.core.data.prefs.AppThemeMode
 import com.sudu.reader.core.data.prefs.ReaderPreferences
 import com.sudu.reader.core.data.prefs.ReaderSettings
 import com.sudu.reader.core.plugin.PluginHost
+import com.sudu.reader.core.plugin.PluginSourceKind
+import com.sudu.reader.core.plugin.external.PluginSignatureVerifier
+import com.sudu.reader.pluginapi.HostAbi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -86,6 +90,8 @@ fun GlobalSettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var repoCopyTick by remember { mutableIntStateOf(0) }
     var repoCopied by remember { mutableStateOf(false) }
+    var diagCopyTick by remember { mutableIntStateOf(0) }
+    var diagCopied by remember { mutableStateOf(false) }
     var openingGuide by remember { mutableStateOf(false) }
 
     LaunchedEffect(repoCopyTick) {
@@ -93,6 +99,14 @@ fun GlobalSettingsScreen(
             repoCopied = true
             delay(2000)
             repoCopied = false
+        }
+    }
+
+    LaunchedEffect(diagCopyTick) {
+        if (diagCopyTick > 0) {
+            diagCopied = true
+            delay(2000)
+            diagCopied = false
         }
     }
 
@@ -389,63 +403,107 @@ fun GlobalSettingsScreen(
             }
 
             val browseFailedSnackbar = stringResource(R.string.plugins_browse_failed)
+            val diagLabel = stringResource(R.string.settings_copy_diagnostics)
+            val diagCopiedSnackbar = stringResource(R.string.settings_diagnostics_copied)
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                 shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable {
-                        val opened = runCatching {
-                            val browserIntent = Intent(
-                                Intent.ACTION_VIEW,
-                                Uri.parse(BuildConfig.ISSUE_REPORT_URL)
-                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            context.startActivity(browserIntent)
-                        }.isSuccess
-                        if (!opened) {
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(
-                                    message = browseFailedSnackbar,
-                                    duration = SnackbarDuration.Short
-                                )
-                            }
-                        }
-                    }
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BugReport,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp)
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+                            .clickable {
+                                val opened = runCatching {
+                                    val browserIntent = Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse(BuildConfig.ISSUE_REPORT_URL)
+                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(browserIntent)
+                                }.isSuccess
+                                if (!opened) {
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = browseFailedSnackbar,
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.BugReport,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.settings_feedback_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_feedback_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.OpenInBrowser,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                        modifier = Modifier.padding(horizontal = 16.dp)
                     )
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+                            .clickable {
+                                val report = buildDiagnosticsSummary(pluginHost)
+                                if (copyTextToClipboard(context, diagLabel, report)) {
+                                    diagCopyTick++
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        snackbarHostState.showSnackbar(
+                                            message = diagCopiedSnackbar,
+                                            duration = SnackbarDuration.Short
+                                        )
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = stringResource(R.string.settings_feedback_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            text = diagLabel,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
-                        Text(
-                            text = stringResource(R.string.settings_feedback_desc),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = if (diagCopied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                            contentDescription = diagLabel,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.OpenInBrowser,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
                 }
             }
         }
@@ -467,3 +525,29 @@ private fun SettingSwitchRow(
         Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
+
+internal fun buildDiagnosticsSummary(pluginHost: PluginHost): String = buildString {
+    appendLine("SuDu Diagnostics")
+    appendLine("- App Version: ${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})")
+    appendLine("- Device: ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+    appendLine("- Host ABI: pluginApi=${HostAbi.PLUGIN_API_VERSION}, compose=${HostAbi.COMPOSE_ABI}")
+    appendLine("- Safe Mode: ${pluginHost.isSafeMode}")
+    appendLine("- Formats: ${pluginHost.formatRegistry.displayFormatNames()}")
+    val builtIns = pluginHost.allEntries.filter { it.source == PluginSourceKind.BUILT_IN }
+    appendLine("- Built-in Plugins (${builtIns.count { it.id in pluginHost.activePluginIds }}/${builtIns.size} active):")
+    for (entry in builtIns) {
+        appendLine("  * ${entry.id} v${entry.metadata.version} [${entry.runtimeState}]")
+    }
+    val externals = pluginHost.allEntries.filter { it.source == PluginSourceKind.EXTERNAL }
+    appendLine("- External Plugins (${externals.size}):")
+    if (externals.isEmpty()) {
+        appendLine("  * (none)")
+    } else {
+        for (entry in externals) {
+            val fp = entry.externalRecord?.signerFingerprint
+                ?.let { PluginSignatureVerifier.formatShortFingerprint(it) }
+                ?: "unsigned"
+            appendLine("  * ${entry.id} v${entry.metadata.version} [${entry.runtimeState}, $fp]")
+        }
+    }
+}.trimEnd()

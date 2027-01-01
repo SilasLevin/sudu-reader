@@ -109,6 +109,58 @@ class EpubParserTest {
         assertEquals("Part II", ncxInfo.chapters[1].volumeTitle)
     }
 
+    @Test
+    fun parsesRubyAnnotationsAndPreservesPreformattedLines() {
+        val html = """
+            <html><body>
+              <p>学习<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>与<ruby><rb>素读</rb><rt>sù dú</rt></ruby>及<ruby>空<rt></rt></ruby>。</p>
+              <pre>
+            fun hello() {
+                println("SuDu")
+            }
+              </pre>
+            </body></html>
+        """.trimIndent()
+
+        val blocks = EpubXhtmlParser.parse(html, baseEntryDir = "OEBPS")
+        assertEquals(2, blocks.size)
+        val rubyPara = blocks[0] as ContentBlock.Paragraph
+        assertEquals("学习漢字(かんじ)与素读(sù dú)及空。", rubyPara.text)
+
+        val preBlock = blocks[1] as ContentBlock.Paragraph
+        val lines = preBlock.text.split('\n')
+        assertEquals(3, lines.size)
+        assertEquals("fun hello() {", lines[0])
+        assertEquals("    println(\"SuDu\")", lines[1])
+        assertEquals("}", lines[2])
+    }
+
+    @Test
+    fun calculateInSampleSizeCapsExtremeAspectRatioImagesAndDecodesGbkXhtml() {
+        // Normal portrait page fits comfortably at 1x
+        assertEquals(1, EpubBookSource.calculateInSampleSize(1200, 1800, 1800, 2600))
+        // Tall webtoon strip (800 x 12000) must be sampled down so decoded height <= 4096
+        val tallSample = EpubBookSource.calculateInSampleSize(800, 12000, 1800, 2600)
+        assertTrue("Expected tall webtoon inSampleSize >= 4, got $tallSample", tallSample >= 4)
+        assertTrue(12000 / tallSample <= 4096)
+
+        // Wide panoramic spread (9000 x 1200) must be sampled down so decoded width <= 4096
+        val wideSample = EpubBookSource.calculateInSampleSize(9000, 1200, 1800, 2600)
+        assertTrue("Expected wide spread inSampleSize >= 4, got $wideSample", wideSample >= 4)
+        assertTrue(9000 / wideSample <= 4096)
+
+        // Non-UTF-8 GBK XHTML chapter with XML encoding declaration
+        val gbkXml = """<?xml version="1.0" encoding="gbk"?><html><body><p>山河远阔，人间烟火。</p></body></html>"""
+        val gbkBytes = gbkXml.toByteArray(java.nio.charset.Charset.forName("GB18030"))
+        val decodedGbk = EpubBookSource.decodeXhtmlBytes(gbkBytes)
+        assertTrue(decodedGbk.contains("山河远阔，人间烟火。"))
+
+        // UTF-8 BOM stripped cleanly
+        val utf8BomBytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) +
+            "<p>素读</p>".toByteArray(Charsets.UTF_8)
+        assertEquals("<p>素读</p>", EpubBookSource.decodeXhtmlBytes(utf8BomBytes))
+    }
+
     private fun createSyntheticEpub(target: File): File {
         ZipOutputStream(FileOutputStream(target)).use { zos ->
             fun put(path: String, content: ByteArray) {

@@ -6,10 +6,12 @@ import com.sudu.reader.core.data.db.entity.BookEntity
 import com.sudu.reader.core.data.db.entity.ShelfGroupEntity
 import com.sudu.reader.core.data.importer.BookImporter
 import com.sudu.reader.core.data.importer.ImportSummary
+import com.sudu.reader.core.engine.txt.TxtChapterParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.charset.Charset
 
 class BookRepository(
     database: AppDatabase,
@@ -57,8 +59,43 @@ class BookRepository(
         bookDao.updateMetadata(bookId, title.trim(), author.trim())
     }
 
+    suspend fun updateBookCover(book: BookEntity, imageUri: Uri): Boolean = withContext(Dispatchers.IO) {
+        val newPath = importer.saveCustomCover(
+            uri = imageUri,
+            contentHash = book.contentHash,
+            previousCoverPath = book.coverPath
+        ) ?: return@withContext false
+        bookDao.updateCoverPath(book.id, newPath)
+        true
+    }
+
+    suspend fun clearBookCover(book: BookEntity) = withContext(Dispatchers.IO) {
+        importer.deleteCoverFileIfManaged(book.coverPath)
+        bookDao.updateCoverPath(book.id, null)
+    }
+
+    suspend fun updateTxtEncoding(book: BookEntity, encodingName: String): Boolean = withContext(Dispatchers.IO) {
+        if (!book.format.equals("TXT", ignoreCase = true)) return@withContext false
+        val charset = runCatching { Charset.forName(encodingName) }.getOrNull() ?: return@withContext false
+        val file = File(book.filePath)
+        if (!file.exists()) return@withContext false
+        val chapters = runCatching { TxtChapterParser.parseChapters(file, charset) }.getOrNull()
+            ?: return@withContext false
+        bookDao.updateEncodingAndChapters(book.id, charset.name(), chapters.size.coerceAtLeast(1))
+        true
+    }
+
+    suspend fun resetReadingProgress(bookId: Long) {
+        bookDao.resetReadingProgress(bookId)
+    }
+
     suspend fun moveBookToGroup(bookId: Long, groupId: Long?) {
         bookDao.updateGroup(bookId, groupId)
+    }
+
+    suspend fun moveBooksToGroup(bookIds: Collection<Long>, groupId: Long?) {
+        if (bookIds.isEmpty()) return
+        bookDao.updateGroupBatch(bookIds.toList(), groupId)
     }
 
     suspend fun deleteBook(book: BookEntity) = withContext(Dispatchers.IO) {
@@ -66,6 +103,12 @@ class BookRepository(
         onBookDeleted(book.id)
         runCatching { File(book.filePath).delete() }
         book.coverPath?.let { path -> runCatching { File(path).delete() } }
+    }
+
+    suspend fun deleteBooks(books: Collection<BookEntity>) = withContext(Dispatchers.IO) {
+        for (book in books) {
+            deleteBook(book)
+        }
     }
 
     suspend fun createGroup(name: String): Long {

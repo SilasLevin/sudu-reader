@@ -8,15 +8,23 @@
     <string name="bookshelf_search_hint">Search title or author…</string>
     <string name="bookshelf_empty_title">Your quiet shelf awaits</string>
     <string name="bookshelf_empty_subtitle">Import local EPUB or TXT books, or open a file from another app.</string>
+    <string name="bookshelf_empty_subtitle_formats">Import local %1$s books, or open a file from another app.</string>
     <string name="bookshelf_empty_search">No matching books found</string>
     <string name="bookshelf_import_files">Import Books (.epub / .txt)</string>
+    <string name="bookshelf_import_files_formats">Import Books (%1$s)</string>
     <string name="bookshelf_import_folder">Import Folder</string>
     <string name="bookshelf_import_button">Import</string>
     <string name="bookshelf_importing">Importing books…</string>
     <string name="bookshelf_import_result">Imported %1$d book(s)</string>
     <string name="bookshelf_import_result_with_skipped">Imported %1$d, skipped %2$d duplicate(s)</string>
     <string name="bookshelf_import_none">No supported EPUB or TXT files found</string>
+    <string name="bookshelf_import_none_formats">No supported %1$s files found</string>
     <string name="bookshelf_import_failed">Failed to import file</string>
+    <string name="bookshelf_batch_manage">Select Multiple</string>
+    <string name="bookshelf_selected_count">%1$d selected</string>
+    <string name="bookshelf_select_all">Select All</string>
+    <string name="bookshelf_batch_delete_title">Remove Selected Books</string>
+    <string name="bookshelf_batch_delete_confirm">Remove %1$d selected book(s) and their local copies? Related bookmarks and plugin data will also be cleared.</string>
 
     <!-- Groups -->
     <string name="group_all">All</string>
@@ -33,6 +41,7 @@
     <string name="sort_recent">Recently Read</string>
     <string name="sort_added">Date Added</string>
     <string name="sort_title">Title</string>
+    <string name="sort_progress">Reading Progress</string>
     <string name="view_grid">Grid view</string>
     <string name="view_list">List view</string>
 
@@ -40,6 +49,23 @@
     <string name="book_unread">Unread</string>
     <string name="book_finished">Finished</string>
     <string name="book_unknown_author">Unknown Author</string>
+    <string name="book_details">Book Details</string>
+    <string name="book_detail_format">Format</string>
+    <string name="book_detail_size">File Size</string>
+    <string name="book_detail_chapters">Chapters</string>
+    <string name="book_detail_progress">Progress</string>
+    <string name="book_detail_added_at">Added</string>
+    <string name="book_detail_last_read">Last Read</string>
+    <string name="book_change_cover">Change Cover</string>
+    <string name="book_reset_cover">Reset</string>
+    <string name="book_cover_updated">Book cover updated</string>
+    <string name="book_cover_update_failed">Unable to decode selected image</string>
+    <string name="book_cover_reset_done">Default cover restored</string>
+    <string name="book_detail_txt_encoding">Text Encoding (Current: %1$s)</string>
+    <string name="book_encoding_updated">Switched encoding to %1$s and re-indexed chapters</string>
+    <string name="book_encoding_update_failed">Failed to update text encoding</string>
+    <string name="book_reset_progress">Reset Reading Progress</string>
+    <string name="book_progress_reset_done">Reading progress reset</string>
     <string name="book_edit_info">Edit Book Info</string>
     <string name="book_move_group">Move to Group</string>
     <string name="book_delete">Remove from Library</string>
@@ -61,6 +87,13 @@
     <!-- Reader -->
     <string name="reader_loading">Preparing pages…</string>
     <string name="reader_error">Unable to open this book</string>
+    <string name="reader_error_missing_format_plugin">Opening this book requires the \"%1$s\" format plugin. Install or enable it in Settings → Plugins.</string>
+    <string name="reader_error_file_missing">The local copy of this book is missing. Remove and re-import it.</string>
+    <string name="reader_error_book_not_found">This book could not be found in your library.</string>
+    <string name="reader_error_open_plugins">Open Plugins</string>
+    <string name="reader_switch_day_mode">Switch to Day Theme</string>
+    <string name="reader_switch_night_mode">Switch to Night Theme</string>
+    <string name="reader_jump_back">Return to previous position</string>
     <string name="reader_toc">Contents</string>
     <string name="reader_bookmarks">Bookmarks</string>
     <string name="reader_typography">Display</string>
@@ -98,12 +131,15 @@
     <string name="setting_font_size">Font Size</string>
     <string name="setting_line_height">Line Spacing</string>
     <string name="setting_paragraph_spacing">Paragraph Spacing</string>
-    <string name="setting_margins">Page Margins</string>
+    <string name="setting_margins">Horizontal Margins</string>
+    <string name="setting_vertical_margins">Vertical Padding</string>
     <string name="setting_font_family">Font</string>
     <string name="font_sans">Sans</string>
     <string name="font_serif">Serif</string>
     <string name="font_mono">Mono</string>
     <string name="setting_first_line_indent">First-Line Indent (2em)</string>
+    <string name="setting_justify_text">Full Text Justification</string>
+    <string name="setting_reset_typography">Reset</string>
     <string name="setting_reading_mode">Reading Mode</string>
     <string name="mode_paginated">Paginated</string>
     <string name="mode_scroll">Vertical Scroll</string>
@@ -134,6 +170,8 @@
     <string name="settings_user_guide_error">Unable to open the user guide</string>
     <string name="settings_feedback_title">Feedback &amp; Bug Reports</string>
     <string name="settings_feedback_desc">Report a bug or suggest improvements on GitHub Issues</string>
+    <string name="settings_copy_diagnostics">Copy Device &amp; Plugin Diagnostics</string>
+    <string name="settings_diagnostics_copied">Diagnostics copied (no personal library data)</string>
 
     <!-- Plugin Manager -->
     <string name="plugins_title">Plugins</string>

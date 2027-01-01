@@ -281,9 +281,16 @@ class ExternalPluginRuntimeTest {
         assertTrue(v1Record.resolveInstallDir(rootDir).exists())
         assertTrue(v2Record.resolveInstallDir(rootDir).exists())
 
-        registry.pruneOrphanedDirectories()
+        // Simulate OAT dirs for both v1 (orphaned) and v2 (active)
+        val oatRoot = tempFolder.newFolder("external_plugin_oat")
+        val v1Oat = File(oatRoot, "${v1Record.manifest.id}_${v1Record.packageSha256.take(12)}").apply { mkdirs() }
+        val v2Oat = File(oatRoot, "${v2Record.manifest.id}_${v2Record.packageSha256.take(12)}").apply { mkdirs() }
+
+        registry.pruneOrphanedDirectories(optimizedDexDir = oatRoot)
         assertFalse("Old v1 dir should be pruned on next boot", v1Record.resolveInstallDir(rootDir).exists())
         assertTrue(v2Record.resolveInstallDir(rootDir).exists())
+        assertFalse("Old v1 OAT cache dir should be pruned on next boot", v1Oat.exists())
+        assertTrue("Active v2 OAT cache dir must be preserved", v2Oat.exists())
 
         // 7. Uninstall removes registry record
         assertTrue(installer.uninstall(v2Record.manifest.id, clearPluginData = false, pluginKvDao = null, deleteFilesNow = true))

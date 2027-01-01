@@ -38,11 +38,22 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 
+sealed class ReaderOpenError {
+    data object BookNotFound : ReaderOpenError()
+    data object FileMissing : ReaderOpenError()
+    data class MissingFormatPlugin(val formatId: String) : ReaderOpenError()
+    data class ParseFailed(val detail: String?) : ReaderOpenError()
+}
+
 data class ReaderCoreUiState(
     val isLoading: Boolean = true,
     val errorMessage: String? = null,
+    val openError: ReaderOpenError? = null,
+    val jumpHistory: List<ReadingPosition> = emptyList(),
     val session: ReaderSessionState = ReaderSessionState()
-)
+) {
+    val canJumpBack: Boolean get() = jumpHistory.isNotEmpty()
+}
 
 sealed class ReaderToastMessage {
     data object FirstPage : ReaderToastMessage()
@@ -119,15 +130,39 @@ class ReaderViewModel(
 
     private fun openBook() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, openError = null) }
             val book = repository.getBookById(bookId)
             if (book == null) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Book not found") }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Book not found",
+                        openError = ReaderOpenError.BookNotFound
+                    )
+                }
                 return@launch
             }
             val file = File(book.filePath)
             if (!file.exists()) {
-                _uiState.update { it.copy(isLoading = false, errorMessage = "Book file missing") }
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        session = it.session.copy(book = book.toBookInfo()),
+                        errorMessage = "Book file missing",
+                        openError = ReaderOpenError.FileMissing
+                    )
+                }
+                return@launch
+            }
+            if (pluginHost.formatRegistry.findById(book.format) == null) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        session = it.session.copy(book = book.toBookInfo()),
+                        errorMessage = "No enabled format provider for '${book.format}'",
+                        openError = ReaderOpenError.MissingFormatPlugin(book.format)
+                    )
+                }
                 return@launch
             }
 
@@ -137,11 +172,13 @@ class ReaderViewModel(
 
             val source = sourceResult.getOrNull()
             if (source == null || source.chapters.isEmpty()) {
+                val detail = sourceResult.exceptionOrNull()?.message
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         session = it.session.copy(book = book.toBookInfo()),
-                        errorMessage = sourceResult.exceptionOrNull()?.message ?: "Unable to parse book"
+                        errorMessage = detail ?: "Unable to parse book",
+                        openError = ReaderOpenError.ParseFailed(detail)
                     )
                 }
                 return@launch
@@ -415,12 +452,36 @@ class ReaderViewModel(
     fun jumpToChapter(chapterIndex: Int) {
         val source = _bookSource ?: return
         val safeIdx = chapterIndex.coerceIn(0, source.chapters.lastIndex)
-        jumpToPosition(ReadingPosition(safeIdx, 0, 0))
+        jumpToPositionInternal(ReadingPosition(safeIdx, 0, 0), recordHistory = true)
     }
 
     fun jumpToPosition(position: ReadingPosition) {
+        jumpToPositionInternal(position, recordHistory = true)
+    }
+
+    fun jumpBack() {
+        val history = _uiState.value.jumpHistory
+        val previous = history.lastOrNull() ?: return
+        _uiState.update { it.copy(jumpHistory = history.dropLast(1)) }
+        jumpToPositionInternal(previous, recordHistory = false)
+    }
+
+    private fun recordJumpOrigin(targetChapter: Int, targetBlock: Int) {
+        val current = _uiState.value.session.anchorPosition
+        val isSignificant = current.chapterIndex != targetChapter || abs(current.blockIndex - targetBlock) >= 2
+        if (!isSignificant) return
+        _uiState.update { st ->
+            val updated = (st.jumpHistory + current).takeLast(MAX_JUMP_HISTORY)
+            st.copy(jumpHistory = updated)
+        }
+    }
+
+    private fun jumpToPositionInternal(position: ReadingPosition, recordHistory: Boolean) {
         val source = _bookSource ?: return
         val safeChapter = position.chapterIndex.coerceIn(0, source.chapters.lastIndex)
+        if (recordHistory) {
+            recordJumpOrigin(safeChapter, position.blockIndex)
+        }
         viewModelScope.launch {
             val blocks = loadBlocksCached(safeChapter)
             val cfg = lastPaginationConfig
@@ -455,6 +516,32 @@ class ReaderViewModel(
         }
     }
 
+    fun previewChapterForProgress(fraction: Float): Pair<Int, String>? {
+        val chapters = _uiState.value.session.chapters
+        if (chapters.isEmpty()) return null
+        val clamped = fraction.coerceIn(0f, 1f)
+        val totalWeight = chapterPrefixSums.last().coerceAtLeast(1L)
+        val targetWeight = (clamped * totalWeight).toLong()
+        var targetChapter = 0
+        for (i in chapters.indices) {
+            if (chapterPrefixSums[i + 1] >= targetWeight) {
+                targetChapter = i
+                break
+            }
+            targetChapter = i
+        }
+        return targetChapter to chapters[targetChapter].title
+    }
+
+    fun computeProgressForPage(page: ReaderPage): Float {
+        val intraFraction = if (page.totalPagesInChapter <= 1) {
+            1f
+        } else {
+            page.pageIndexInChapter.toFloat() / (page.totalPagesInChapter - 1).toFloat()
+        }
+        return computeOverallProgress(page.chapterIndex, intraFraction)
+    }
+
     fun jumpToOverallProgress(fraction: Float) {
         val chapters = _uiState.value.session.chapters
         if (chapters.isEmpty()) return
@@ -479,6 +566,8 @@ class ReaderViewModel(
             if (cfg != null) {
                 val pages = paginateChapterCached(targetChapter, cfg)
                 val pageIdx = ((pages.size - 1) * intraFraction).toInt().coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                val targetBlock = pages.getOrNull(pageIdx)?.startBlockIndex ?: 0
+                recordJumpOrigin(targetChapter, targetBlock)
                 applyCurrentPageState(targetChapter, pageIdx, pages, cfg, saveProgress = true, bumpScrollToken = true)
                 prefetchNeighbors(targetChapter, cfg)
             } else {
@@ -637,6 +726,8 @@ class ReaderViewModel(
     }
 
     companion object {
+        private const val MAX_JUMP_HISTORY = 20
+
         fun factory(
             bookId: Long,
             repository: BookRepository,

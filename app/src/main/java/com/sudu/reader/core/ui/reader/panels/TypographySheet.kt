@@ -31,6 +31,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,8 +63,11 @@ fun TypographySheet(
     onLineHeightChange: (Float) -> Unit,
     onParagraphSpacingChange: (Float) -> Unit,
     onHorizontalMarginChange: (Float) -> Unit,
+    onVerticalMarginChange: (Float) -> Unit = {},
     onFontFamilySelected: (ReaderFontChoice) -> Unit,
     onFirstLineIndentChange: (Boolean) -> Unit,
+    onJustifyTextChange: (Boolean) -> Unit = {},
+    onResetTypography: () -> Unit = {},
     onReadingModeSelected: (String) -> Unit,
     onPageAnimationSelected: (PageTurnAnimation) -> Unit
 ) {
@@ -79,8 +83,20 @@ fun TypographySheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Eye-Care Reading Themes (built-in + plugin-contributed)
-            SectionLabel(stringResource(R.string.setting_theme))
+            // Eye-Care Reading Themes (built-in + plugin-contributed) + Reset Defaults button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                SectionLabel(stringResource(R.string.setting_theme))
+                TextButton(onClick = onResetTypography) {
+                    Text(
+                        text = stringResource(R.string.setting_reset_typography),
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -168,6 +184,15 @@ fun TypographySheet(
                 onValueChange = onHorizontalMarginChange
             )
 
+            LabeledSlider(
+                label = stringResource(R.string.setting_vertical_margins),
+                valueText = "${settings.verticalMarginDp.toInt()} dp",
+                value = settings.verticalMarginDp,
+                range = 8f..32f,
+                steps = 11,
+                onValueChange = onVerticalMarginChange
+            )
+
             // Font Family
             SectionLabel(stringResource(R.string.setting_font_family))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -192,6 +217,12 @@ fun TypographySheet(
                 label = stringResource(R.string.setting_first_line_indent),
                 checked = settings.firstLineIndent,
                 onCheckedChange = onFirstLineIndentChange
+            )
+
+            LabeledSwitch(
+                label = stringResource(R.string.setting_justify_text),
+                checked = settings.justifyText,
+                onCheckedChange = onJustifyTextChange
             )
 
             // Reading Mode selector (only shown if any viewport plugin is active)

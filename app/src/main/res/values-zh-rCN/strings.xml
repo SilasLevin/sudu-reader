@@ -8,15 +8,23 @@
     <string name="bookshelf_search_hint">搜索书名或作者…</string>
     <string name="bookshelf_empty_title">书架空空如也</string>
     <string name="bookshelf_empty_subtitle">导入本地 EPUB 或 TXT 书籍，也可从其他应用直接用素读打开。</string>
+    <string name="bookshelf_empty_subtitle_formats">导入本地 %1$s 书籍，也可从其他应用直接用素读打开。</string>
     <string name="bookshelf_empty_search">未找到匹配的书籍</string>
     <string name="bookshelf_import_files">导入本地书籍（EPUB / TXT）</string>
+    <string name="bookshelf_import_files_formats">导入本地书籍（%1$s）</string>
     <string name="bookshelf_import_folder">批量导入文件夹</string>
     <string name="bookshelf_import_button">导书</string>
     <string name="bookshelf_importing">正在导入书籍…</string>
     <string name="bookshelf_import_result">已成功导入 %1$d 本书</string>
     <string name="bookshelf_import_result_with_skipped">已导入 %1$d 本，跳过 %2$d 本重复书籍</string>
     <string name="bookshelf_import_none">未发现可导入的 EPUB 或 TXT 文件</string>
+    <string name="bookshelf_import_none_formats">未发现可导入的 %1$s 文件</string>
     <string name="bookshelf_import_failed">导入文件失败</string>
+    <string name="bookshelf_batch_manage">批量管理</string>
+    <string name="bookshelf_selected_count">已选 %1$d 本</string>
+    <string name="bookshelf_select_all">全选</string>
+    <string name="bookshelf_batch_delete_title">批量移除书籍</string>
+    <string name="bookshelf_batch_delete_confirm">确定移除选中的 %1$d 本书并删除本地副本吗？相关书签与插件数据也会一并清除。</string>
 
     <!-- Groups -->
     <string name="group_all">全部</string>
@@ -33,6 +41,7 @@
     <string name="sort_recent">最近阅读</string>
     <string name="sort_added">添加时间</string>
     <string name="sort_title">按书名</string>
+    <string name="sort_progress">按阅读进度</string>
     <string name="view_grid">网格视图</string>
     <string name="view_list">列表视图</string>
 
@@ -40,6 +49,23 @@
     <string name="book_unread">未读</string>
     <string name="book_finished">已读完</string>
     <string name="book_unknown_author">佚名</string>
+    <string name="book_details">书籍详情</string>
+    <string name="book_detail_format">格式</string>
+    <string name="book_detail_size">文件大小</string>
+    <string name="book_detail_chapters">章节数</string>
+    <string name="book_detail_progress">阅读进度</string>
+    <string name="book_detail_added_at">导入时间</string>
+    <string name="book_detail_last_read">最近阅读</string>
+    <string name="book_change_cover">更换封面</string>
+    <string name="book_reset_cover">恢复默认</string>
+    <string name="book_cover_updated">已更新书籍封面</string>
+    <string name="book_cover_update_failed">无法读取所选封面图片</string>
+    <string name="book_cover_reset_done">已恢复默认封面</string>
+    <string name="book_detail_txt_encoding">文本编码（当前：%1$s）</string>
+    <string name="book_encoding_updated">已切换编码为 %1$s 并重新分章</string>
+    <string name="book_encoding_update_failed">切换文本编码失败</string>
+    <string name="book_reset_progress">重置阅读进度</string>
+    <string name="book_progress_reset_done">已重置为未读</string>
     <string name="book_edit_info">编辑书籍信息</string>
     <string name="book_move_group">移动到分组</string>
     <string name="book_delete">从书架移除</string>
@@ -61,6 +87,13 @@
     <!-- Reader -->
     <string name="reader_loading">正在排版…</string>
     <string name="reader_error">无法打开这本书</string>
+    <string name="reader_error_missing_format_plugin">打开此书需要启用「%1$s」格式插件，请前往「设置 → 插件管理」安装或启用对应插件。</string>
+    <string name="reader_error_file_missing">本地书籍副本已丢失，建议移除后重新导入。</string>
+    <string name="reader_error_book_not_found">未在书库中找到这本书。</string>
+    <string name="reader_error_open_plugins">前往插件管理</string>
+    <string name="reader_switch_day_mode">切换日间主题</string>
+    <string name="reader_switch_night_mode">切换夜间主题</string>
+    <string name="reader_jump_back">返回跳转前位置</string>
     <string name="reader_toc">目录</string>
     <string name="reader_bookmarks">书签</string>
     <string name="reader_typography">排版</string>
@@ -98,12 +131,15 @@
     <string name="setting_font_size">字号</string>
     <string name="setting_line_height">行距</string>
     <string name="setting_paragraph_spacing">段距</string>
-    <string name="setting_margins">页边距</string>
+    <string name="setting_margins">左右页边距</string>
+    <string name="setting_vertical_margins">上下留白</string>
     <string name="setting_font_family">字体</string>
     <string name="font_sans">黑体</string>
     <string name="font_serif">宋体</string>
     <string name="font_mono">等宽</string>
     <string name="setting_first_line_indent">首行缩进（两字）</string>
+    <string name="setting_justify_text">正文两端对齐</string>
+    <string name="setting_reset_typography">恢复默认</string>
     <string name="setting_reading_mode">阅读模式</string>
     <string name="mode_paginated">左右分页</string>
     <string name="mode_scroll">上下滚动</string>
@@ -134,6 +170,8 @@
     <string name="settings_user_guide_error">无法打开使用指南</string>
     <string name="settings_feedback_title">反馈问题与建议</string>
     <string name="settings_feedback_desc">前往 GitHub Issues 提交 Bug 或改进建议</string>
+    <string name="settings_copy_diagnostics">复制环境与插件诊断信息</string>
+    <string name="settings_diagnostics_copied">已复制诊断信息（不含个人书目）</string>
 
     <!-- Plugin Manager -->
     <string name="plugins_title">插件管理</string>

@@ -26,7 +26,8 @@ data class PaginationConfig(
     val lineHeightMultiplier: Float,
     val paragraphSpacingPx: Float,
     val firstLineIndent: Boolean,
-    val fontFamily: ReaderFontChoice
+    val fontFamily: ReaderFontChoice,
+    val justifyText: Boolean = true
 )
 
 data class MeasuredLine(
@@ -72,10 +73,16 @@ class AndroidTextMeasurer : TextMeasurer {
                 0
             }
         )
+        val justificationMode = if (config.justifyText && kind != TextBlockKind.HEADING) {
+            Layout.JUSTIFICATION_MODE_INTER_WORD
+        } else {
+            Layout.JUSTIFICATION_MODE_NONE
+        }
         val layout = StaticLayout.Builder
             .obtain(spannable, 0, spannable.length, paint, availableWidthPx)
             .setAlignment(Layout.Alignment.ALIGN_NORMAL)
             .setLineSpacing(0f, config.lineHeightMultiplier)
+            .setJustificationMode(justificationMode)
             .setIncludePad(false)
             .build()
 

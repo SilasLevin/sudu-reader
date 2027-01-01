@@ -150,6 +150,11 @@ class MainActivity : ComponentActivity() {
                             viewModel = readerVm,
                             pluginHost = container.pluginHost,
                             volumeKeyHandler = volumeKeyHandler,
+                            onOpenPlugins = {
+                                navController.navigate("plugins") {
+                                    launchSingleTop = true
+                                }
+                            },
                             onNavigateBack = { navController.popBackStack() }
                         )
                     }

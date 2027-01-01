@@ -11,9 +11,11 @@ import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +74,7 @@ fun ReaderScreen(
     viewModel: ReaderViewModel,
     pluginHost: PluginHost,
     volumeKeyHandler: VolumeKeyHandler,
+    onOpenPlugins: () -> Unit = {},
     onNavigateBack: () -> Unit
 ) {
     val coreState by viewModel.uiState.collectAsState()
@@ -287,7 +292,8 @@ fun ReaderScreen(
                 settings.fontSizeSp, settings.lineHeightMultiplier,
                 settings.paragraphSpacingDp, settings.horizontalMarginDp,
                 settings.verticalMarginDp, settings.firstLineIndent,
-                settings.fontFamily, density.density, density.fontScale
+                settings.justifyText, settings.fontFamily,
+                density.density, density.fontScale
             ) {
                 val hMarginPx = with(density) { horizontalMargin.toPx() }
                 val vMarginPx = with(density) { verticalMargin.toPx() }
@@ -302,7 +308,8 @@ fun ReaderScreen(
                     lineHeightMultiplier = settings.lineHeightMultiplier,
                     paragraphSpacingPx = with(density) { settings.paragraphSpacingDp.dp.toPx() },
                     firstLineIndent = settings.firstLineIndent,
-                    fontFamily = settings.fontFamily
+                    fontFamily = settings.fontFamily,
+                    justifyText = settings.justifyText
                 )
             }
 
@@ -322,15 +329,50 @@ fun ReaderScreen(
                 }
 
                 coreState.errorMessage != null -> {
+                    val openError = coreState.openError
+                    val detailText = when (openError) {
+                        is ReaderOpenError.MissingFormatPlugin ->
+                            stringResource(R.string.reader_error_missing_format_plugin, openError.formatId)
+                        ReaderOpenError.FileMissing ->
+                            stringResource(R.string.reader_error_file_missing)
+                        ReaderOpenError.BookNotFound ->
+                            stringResource(R.string.reader_error_book_not_found)
+                        is ReaderOpenError.ParseFailed ->
+                            openError.detail?.takeIf { it.isNotBlank() }
+                        null -> null
+                    }
                     Box(
                         modifier = Modifier.fillMaxSize().padding(32.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(text = stringResource(R.string.reader_error), color = palette.text)
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Button(onClick = onNavigateBack) {
-                                Text(stringResource(R.string.action_back))
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reader_error),
+                                color = palette.text,
+                                fontSize = 17.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            if (!detailText.isNullOrBlank()) {
+                                Text(
+                                    text = detailText,
+                                    color = palette.secondaryText,
+                                    fontSize = 13.5.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedButton(onClick = onNavigateBack) {
+                                    Text(stringResource(R.string.action_back))
+                                }
+                                if (openError is ReaderOpenError.MissingFormatPlugin) {
+                                    Button(onClick = onOpenPlugins) {
+                                        Text(stringResource(R.string.reader_error_open_plugins))
+                                    }
+                                }
                             }
                         }
                     }
@@ -366,6 +408,7 @@ fun ReaderScreen(
                             controller = controller,
                             loadImage = viewModel::loadImage,
                             getCachedImage = viewModel::getCachedImage,
+                            progressForPage = viewModel::computeProgressForPage,
                             onNextPage = {
                                 menuVisible = false
                                 viewModel.goToNextPage()
@@ -411,6 +454,19 @@ fun ReaderScreen(
                 palette = palette,
                 pluginHost = pluginHost,
                 controller = controller,
+                canJumpBack = coreState.canJumpBack,
+                onJumpBack = viewModel::jumpBack,
+                previewChapterForProgress = viewModel::previewChapterForProgress,
+                onToggleDayNight = {
+                    val targetTheme = if (palette.isDark) {
+                        val candidate = pluginHost.themeRegistry.resolve(settings.lastLightThemeId)
+                        if (!candidate.isDark) candidate else pluginHost.themeRegistry.resolve("paper_day")
+                    } else {
+                        val candidate = pluginHost.themeRegistry.resolve(settings.lastDarkThemeId)
+                        if (candidate.isDark) candidate else pluginHost.themeRegistry.resolve("warm_night")
+                    }
+                    viewModel.updatePreference { updateReaderThemeId(targetTheme.id, targetTheme.isDark) }
+                },
                 onBack = {
                     viewModel.saveProgressImmediately()
                     onNavigateBack()
@@ -479,13 +535,19 @@ fun ReaderScreen(
             availableThemes = pluginHost.themeRegistry.allThemes,
             extraViewports = pluginHost.readerViewports,
             onDismiss = { showTypographySheet = false },
-            onThemeSelected = { id -> viewModel.updatePreference { updateReaderThemeId(id) } },
+            onThemeSelected = { id ->
+                val resolved = pluginHost.themeRegistry.resolve(id)
+                viewModel.updatePreference { updateReaderThemeId(resolved.id, resolved.isDark) }
+            },
             onFontSizeChange = { sp -> viewModel.updatePreference { updateFontSize(sp) } },
             onLineHeightChange = { m -> viewModel.updatePreference { updateLineHeight(m) } },
             onParagraphSpacingChange = { dp -> viewModel.updatePreference { updateParagraphSpacing(dp) } },
             onHorizontalMarginChange = { dp -> viewModel.updatePreference { updateHorizontalMargin(dp) } },
+            onVerticalMarginChange = { dp -> viewModel.updatePreference { updateVerticalMargin(dp) } },
             onFontFamilySelected = { fam -> viewModel.updatePreference { updateFontFamily(fam) } },
             onFirstLineIndentChange = { en -> viewModel.updatePreference { updateFirstLineIndent(en) } },
+            onJustifyTextChange = { en -> viewModel.updatePreference { updateJustifyText(en) } },
+            onResetTypography = { viewModel.updatePreference { resetTypographyDefaults() } },
             onReadingModeSelected = { mode -> viewModel.updatePreference { updateReadingModeId(mode) } },
             onPageAnimationSelected = { anim -> viewModel.updatePreference { updatePageTurnAnimation(anim) } }
         )

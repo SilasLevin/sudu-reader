@@ -94,8 +94,8 @@ android {
         applicationId = "com.sudu.reader"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
 
         // Single source of truth for the public GitHub repository URLs shown in the app
         // (Plugin Manager community directory, AI prompt & Settings About card).

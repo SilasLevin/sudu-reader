@@ -4,12 +4,18 @@ import android.content.ContextWrapper
 import androidx.compose.ui.graphics.Color
 import com.sudu.reader.core.engine.epub.EpubFormatProvider
 import com.sudu.reader.core.engine.txt.TxtFormatProvider
+import com.sudu.reader.core.ui.bookshelf.formatFileSizeReadable
 import com.sudu.reader.core.ui.reader.panels.buildTocListLayout
+import com.sudu.reader.core.ui.settings.buildDiagnosticsSummary
 import com.sudu.reader.core.ui.theme.CoreReaderThemes
+import com.sudu.reader.pluginapi.BookFormatProvider
 import com.sudu.reader.pluginapi.BookInfo
+import com.sudu.reader.pluginapi.BookSource
 import com.sudu.reader.pluginapi.ChapterMeta
 import com.sudu.reader.pluginapi.ContentBlock
 import com.sudu.reader.pluginapi.ContentTransformer
+import com.sudu.reader.pluginapi.HostAbi
+import com.sudu.reader.pluginapi.ImportedBookMetadata
 import com.sudu.reader.pluginapi.PageElement
 import com.sudu.reader.pluginapi.PluginContext
 import com.sudu.reader.pluginapi.PluginMetadata
@@ -275,5 +281,52 @@ class PluginArchitectureTest {
         assertEquals(5, layout.chapterIndexToItemIndex[3])
         assertEquals("卷一 缘起", layout.itemIndexToTitle[1])
         assertEquals("第三章", layout.itemIndexToTitle[5])
+    }
+
+    @Test
+    fun formatRegistryPrioritizesExplicitExtensionOverGenericMimeType() {
+        val fakeMdProvider = object : BookFormatProvider {
+            override val formatId = "MD"
+            override val displayName = "MD"
+            override val fileExtensions = setOf("md", "markdown")
+            override val mimeTypes = setOf("text/markdown")
+            override fun inspectMetadata(
+                file: java.io.File,
+                fallbackTitle: String,
+                contentHash: String,
+                coversDir: java.io.File
+            ): ImportedBookMetadata? = null
+            override fun openSource(file: java.io.File, encoding: String): BookSource =
+                throw UnsupportedOperationException()
+        }
+        val registry = BookFormatRegistry(listOf(EpubFormatProvider, TxtFormatProvider, fakeMdProvider))
+
+        val mdBytes = "# Hello Markdown\nBody text".toByteArray(Charsets.UTF_8)
+        // Android SAF frequently reports text/plain for .md files; explicit extension must win over TXT MIME.
+        assertEquals("MD", registry.matchForScan("README.md", "text/plain")?.formatId)
+        assertEquals("MD", registry.resolveForImport("README.md", "text/plain", mdBytes)?.formatId)
+        assertEquals("TXT", registry.resolveForImport("notes.txt", "text/plain", mdBytes)?.formatId)
+        assertEquals("EPUB / TXT / MD", registry.displayFormatNames())
+    }
+
+    @Test
+    fun formatFileSizeReadableAndDiagnosticsSummaryAreWellFormed() {
+        assertEquals("512 B", formatFileSizeReadable(512L))
+        assertEquals("1.5 KB", formatFileSizeReadable(1536L))
+        assertEquals("2.50 MB", formatFileSizeReadable((2.5 * 1024 * 1024).toLong()))
+
+        val host = PluginHost(
+            appContext = dummyContext(),
+            catalog = PluginCatalog.createAll(),
+            enabledPluginIds = setOf("bookmarks", "in-book-search"),
+            coreFormats = listOf(EpubFormatProvider, TxtFormatProvider),
+            coreThemes = CoreReaderThemes.all,
+            storageFactory = { InMemoryPluginStorage() }
+        )
+        val diag = buildDiagnosticsSummary(host)
+        assertTrue(diag.contains("pluginApi=${HostAbi.PLUGIN_API_VERSION}"))
+        assertTrue(diag.contains("EPUB / TXT"))
+        assertTrue(diag.contains("bookmarks"))
+        assertTrue(diag.contains("External Plugins (0)"))
     }
 }

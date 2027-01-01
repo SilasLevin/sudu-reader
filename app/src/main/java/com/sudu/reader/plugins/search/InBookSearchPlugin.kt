@@ -27,6 +27,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,6 +103,20 @@ class InBookSearchPlugin : SuDuPlugin {
         }
     )
 
+    private var cachedBookId: Long? = null
+    private var cachedQuery: String = ""
+    private var cachedSubmittedQuery: String = ""
+    private var cachedResults: List<SearchHit> = emptyList()
+
+    override suspend fun onBookDeleted(bookId: Long, context: com.sudu.reader.pluginapi.PluginContext) {
+        if (cachedBookId == bookId) {
+            cachedBookId = null
+            cachedQuery = ""
+            cachedSubmittedQuery = ""
+            cachedResults = emptyList()
+        }
+    }
+
     override fun readerPanels(): List<ReaderPanelContribution> = listOf(
         object : ReaderPanelContribution {
             override val panelId: String = PANEL_ID
@@ -116,18 +132,35 @@ class InBookSearchPlugin : SuDuPlugin {
                 val focusManager = LocalFocusManager.current
                 val keyboardController = LocalSoftwareKeyboardController.current
                 val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                var query by remember { mutableStateOf("") }
-                var submittedQuery by remember { mutableStateOf("") }
-                var results by remember { mutableStateOf<List<SearchHit>>(emptyList()) }
-                var isSearching by remember { mutableStateOf(false) }
-                var searchJob by remember { mutableStateOf<Job?>(null) }
+                val sessionState by controller.state.collectAsState()
+                val activeBookId = sessionState.book?.id
+
+                val sameBook = activeBookId != null && activeBookId == cachedBookId
+                var query by remember(activeBookId) { mutableStateOf(if (sameBook) cachedQuery else "") }
+                var submittedQuery by remember(activeBookId) { mutableStateOf(if (sameBook) cachedSubmittedQuery else "") }
+                var results by remember(activeBookId) { mutableStateOf(if (sameBook) cachedResults else emptyList()) }
+                var isSearching by remember(activeBookId) { mutableStateOf(false) }
+                var searchJob by remember(activeBookId) { mutableStateOf<Job?>(null) }
+
+                LaunchedEffect(activeBookId) {
+                    if (activeBookId != cachedBookId) {
+                        cachedBookId = activeBookId
+                        cachedQuery = ""
+                        cachedSubmittedQuery = ""
+                        cachedResults = emptyList()
+                    }
+                }
 
                 fun triggerSearch(q: String) {
                     searchJob?.cancel()
                     val trimmed = q.trim()
                     submittedQuery = trimmed
+                    cachedBookId = activeBookId
+                    cachedQuery = q
+                    cachedSubmittedQuery = trimmed
                     if (trimmed.isEmpty()) {
                         results = emptyList()
+                        cachedResults = emptyList()
                         isSearching = false
                         return
                     }
@@ -136,7 +169,12 @@ class InBookSearchPlugin : SuDuPlugin {
                     val source = controller.bookSource ?: return
                     searchJob = scope.launch {
                         isSearching = true
-                        results = BookSearcher.search(source, trimmed)
+                        val found = BookSearcher.search(source, trimmed)
+                        results = found
+                        cachedBookId = activeBookId
+                        cachedQuery = q
+                        cachedSubmittedQuery = trimmed
+                        cachedResults = found
                         isSearching = false
                     }
                 }
@@ -156,6 +194,7 @@ class InBookSearchPlugin : SuDuPlugin {
                             value = query,
                             onValueChange = {
                                 query = it
+                                cachedQuery = it
                                 if (it.isBlank()) {
                                     triggerSearch("")
                                 }

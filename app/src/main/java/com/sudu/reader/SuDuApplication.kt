@@ -32,11 +32,13 @@ class AppContainer(
         store = SharedPreferencesCrashGuardStore(application.applicationContext)
     )
 
+    private val optimizedDexDir: File = File(application.codeCacheDir, "external_plugin_oat")
+
     val externalPluginRegistry: ExternalPluginRegistry = ExternalPluginRegistry(
         pluginsRootDir = File(application.filesDir, "external_plugins")
     ).also { registry ->
         if (pruneOrphans) {
-            registry.pruneOrphanedDirectories()
+            registry.pruneOrphanedDirectories(optimizedDexDir = optimizedDexDir)
         }
     }
 
@@ -46,7 +48,7 @@ class AppContainer(
 
     private val externalPluginLoader: ExternalPluginLoader = ExternalPluginLoader(
         pluginsRootDir = externalPluginRegistry.pluginsRootDir,
-        optimizedDexDir = File(application.codeCacheDir, "external_plugin_oat"),
+        optimizedDexDir = optimizedDexDir,
         hostClassLoader = application.classLoader
     )
 

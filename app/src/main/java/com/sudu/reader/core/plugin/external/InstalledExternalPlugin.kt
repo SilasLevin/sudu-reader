@@ -110,34 +110,48 @@ class ExternalPluginRegistry(
     }
 
     /**
-     * Deletes version directories that are no longer referenced by any installed plugin
-     * (e.g. previous versions left behind after upgrade or uninstall).
+     * Deletes version directories (and optional OAT/VDEX cache directories) that are no longer
+     * referenced by any installed plugin (e.g. previous versions left behind after upgrade or uninstall).
      * Safe to run once at application startup before any `DexClassLoader` is created.
      */
-    fun pruneOrphanedDirectories() {
+    fun pruneOrphanedDirectories(optimizedDexDir: File? = null) {
         synchronized(lock) {
-            if (!pluginsRootDir.exists()) return
-            val activeCanonicalPaths = readFromDiskLocked()
-                .mapNotNull { runCatching { it.resolveInstallDir(pluginsRootDir).canonicalPath }.getOrNull() }
-                .toSet()
+            val currentRecords = readFromDiskLocked()
 
-            val children = pluginsRootDir.listFiles().orEmpty()
-            for (pluginIdDir in children) {
-                if (!pluginIdDir.isDirectory) continue
-                if (pluginIdDir.name == "staging") {
-                    deleteRecursivelyUnlockingReadOnly(pluginIdDir)
-                    continue
-                }
-                val versionDirs = pluginIdDir.listFiles().orEmpty()
-                for (versionDir in versionDirs) {
-                    val canonical = runCatching { versionDir.canonicalPath }.getOrNull()
-                    if (canonical == null || canonical !in activeCanonicalPaths) {
-                        deleteRecursivelyUnlockingReadOnly(versionDir)
+            if (pluginsRootDir.exists()) {
+                val activeCanonicalPaths = currentRecords
+                    .mapNotNull { runCatching { it.resolveInstallDir(pluginsRootDir).canonicalPath }.getOrNull() }
+                    .toSet()
+
+                val children = pluginsRootDir.listFiles().orEmpty()
+                for (pluginIdDir in children) {
+                    if (!pluginIdDir.isDirectory) continue
+                    if (pluginIdDir.name == "staging") {
+                        deleteRecursivelyUnlockingReadOnly(pluginIdDir)
+                        continue
+                    }
+                    val versionDirs = pluginIdDir.listFiles().orEmpty()
+                    for (versionDir in versionDirs) {
+                        val canonical = runCatching { versionDir.canonicalPath }.getOrNull()
+                        if (canonical == null || canonical !in activeCanonicalPaths) {
+                            deleteRecursivelyUnlockingReadOnly(versionDir)
+                        }
+                    }
+                    if (pluginIdDir.listFiles().isNullOrEmpty()) {
+                        pluginIdDir.setWritable(true)
+                        pluginIdDir.delete()
                     }
                 }
-                if (pluginIdDir.listFiles().isNullOrEmpty()) {
-                    pluginIdDir.setWritable(true)
-                    pluginIdDir.delete()
+            }
+
+            if (optimizedDexDir != null && optimizedDexDir.exists() && optimizedDexDir.isDirectory) {
+                val activeOatDirNames = currentRecords
+                    .map { "${it.manifest.id}_${it.packageSha256.take(12)}" }
+                    .toSet()
+                for (oatChild in optimizedDexDir.listFiles().orEmpty()) {
+                    if (oatChild.name !in activeOatDirNames) {
+                        deleteRecursivelyUnlockingReadOnly(oatChild)
+                    }
                 }
             }
         }
